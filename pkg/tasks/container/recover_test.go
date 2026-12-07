@@ -6,9 +6,11 @@
 package container
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
+	"strings"
 	"testing"
 
 	"zntr.io/harp/v2/pkg/sdk/cmdutil"
@@ -179,5 +181,22 @@ func TestRecoverTask_Run(t *testing.T) {
 				t.Errorf("RecoverTask.Run() error = %v, wantErr %v", err, tt.wantErr)
 			}
 		})
+	}
+}
+
+func TestRecoverTask_Run_V3(t *testing.T) {
+	var out bytes.Buffer
+	tr := &RecoverTask{
+		JSONReader: cmdutil.FileReader("../../../test/fixtures/identity/security.v3.json"),
+		OutputWriter: func(ctx context.Context) (io.Writer, error) {
+			return &out, nil
+		},
+		Transformer: identity.Transformer(),
+	}
+	if err := tr.Run(context.Background()); err != nil {
+		t.Fatalf("RecoverTask.Run() error = %v", err)
+	}
+	if !strings.Contains(out.String(), "v3.ck.") {
+		t.Errorf("RecoverTask.Run() output = %q, want a v3.ck. container key", out.String())
 	}
 }

@@ -27,6 +27,7 @@ const (
 	LegacyIdentity IdentityVersion = 1
 	ModernIdentity IdentityVersion = 2
 	NISTIdentity   IdentityVersion = 3
+	PQCIdentity    IdentityVersion = 4
 )
 
 // IdentityTask implements secret container identity creation task.
@@ -63,6 +64,8 @@ func (t *IdentityTask) Run(ctx context.Context) error {
 			generator = key.Ed25519
 		case NISTIdentity:
 			generator = key.P384
+		case PQCIdentity:
+			generator = key.PQC
 		default:
 			return fmt.Errorf("invalid or unsupported identity version '%d'", t.Version)
 		}

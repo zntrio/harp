@@ -91,6 +91,6 @@ var containerIdentityCmd = func() *cobra.Command {
 	cmd.Flags().StringVar(&params.vaultTransitKey, "vault-transit-key", "", "Use Vault transit encryption to protect identity private key")
 	cmd.Flags().StringVar(&params.description, "description", "", "Identity description")
 	log.CheckErr("unable to mark 'description' flag as required.", cmd.MarkFlagRequired("description"))
-	cmd.Flags().UintVar(&params.version, "version", identityVersion-1, "Select identity version (0:legacy, 1:modern, 2:nist)")
+	cmd.Flags().UintVar(&params.version, "version", identityVersion-1, "Select identity version (0:legacy, 1:modern, 2:nist, 3:pqc)")
 	return cmd
 }
