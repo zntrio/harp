@@ -54,6 +54,11 @@ func New(random io.Reader, description string, generator PrivateKeyGeneratorFunc
 		Public:      encodedPub,
 	}
 
+	// Cover the signing public key with the identity signature (v3)
+	if jwk.Signing != nil {
+		id.Signing = key.V3SigningPublicKeyPrefix + jwk.Signing.Pub
+	}
+
 	// Encode to json for signature
 	protected, err := json.Marshal(id)
 	if err != nil {

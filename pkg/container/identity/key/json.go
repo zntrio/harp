@@ -9,6 +9,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/ed25519"
 	"crypto/elliptic"
+	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/sha512"
 	"encoding/base64"
@@ -19,17 +20,54 @@ import (
 	"zntr.io/harp/v2/pkg/sdk/security/crypto/extra25519"
 )
 
+// PQCJWK is one nested key pair inside a v3 identity blob, serialised as an
+// RFC 9964 "AKP" JWK. Alg is the ciphersuite id: "HPKE-10-KE" for the sealing
+// pair, "ML-DSA-65" for the signing pair. Pub/Priv are base64url (no padding).
+type PQCJWK struct {
+	Kty  string `json:"kty"`
+	Alg  string `json:"alg"`
+	Pub  string `json:"pub"`
+	Priv string `json:"priv"`
+}
+
 // JSONWebKey holds internal container key attributes.
 type JSONWebKey struct {
-	Kty string `json:"kty"`
-	Crv string `json:"crv"`
-	X   string `json:"x,omitempty"`
-	Y   string `json:"y,omitempty"`
-	D   string `json:"d,omitempty"`
+	Kty     string  `json:"kty"`
+	Crv     string  `json:"crv"`
+	X       string  `json:"x,omitempty"`
+	Y       string  `json:"y,omitempty"`
+	D       string  `json:"d,omitempty"`
+	Sealing *PQCJWK `json:"sealing,omitempty"`
+	Signing *PQCJWK `json:"signing,omitempty"`
 }
 
 func (k *JSONWebKey) Sign(message []byte) (string, error) {
 	var sig []byte
+
+	// v3 identity: ML-DSA-65 signing key
+	if k.Sealing != nil || k.Signing != nil {
+		if k.Signing == nil {
+			return "", errors.New("invalid identity: missing signing key")
+		}
+		seed, err := base64.RawURLEncoding.DecodeString(k.Signing.Priv)
+		if err != nil {
+			return "", fmt.Errorf("unable to decode private key: %w", err)
+		}
+		if len(seed) != mldsa.PrivateKeySize {
+			return "", errors.New("invalid private key size")
+		}
+		sk, err := mldsa.NewPrivateKey(mldsa.MLDSA65(), seed)
+		if err != nil {
+			return "", fmt.Errorf("unable to decode private key: %w", err)
+		}
+		sig, err = sk.Sign(nil, message, nil)
+		if err != nil {
+			return "", fmt.Errorf("unable to sign the identity: %w", err)
+		}
+
+		// Encode the signature
+		return base64.RawURLEncoding.EncodeToString(sig), nil
+	}
 
 	// Decode private key
 	d, err := base64.RawURLEncoding.DecodeString(k.D)
@@ -81,6 +119,11 @@ func (k *JSONWebKey) Sign(message []byte) (string, error) {
 
 // RecoveryKey returns the private encryption key from the private identity key.
 func (k *JSONWebKey) RecoveryKey() (string, error) {
+	// v3 identity: the sealing key is the recovery key
+	if k.Sealing != nil {
+		return fmt.Sprintf("v3.ck.%s", k.Sealing.Priv), nil
+	}
+
 	// Decode private key
 	privKeyRaw, err := base64.RawURLEncoding.DecodeString(k.D)
 	if err != nil {
