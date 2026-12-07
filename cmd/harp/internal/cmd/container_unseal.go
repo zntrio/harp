@@ -48,7 +48,7 @@ var containerUnsealCmd = func() *cobra.Command {
 			// Prepare task
 			t := &container.UnsealTask{
 				ContainerReader: cmdutil.FileReader(params.inputPath),
-				OutputWriter:    cmdutil.StdoutWriter(),
+				OutputWriter:    cmdutil.FileWriter(params.outputPath),
 				ContainerKey:    containerKey,
 			}
 			if params.preSharedKeyRaw != "" {
