@@ -1,7 +1,6 @@
 module zntr.io/harp/v2
 
-go 1.21.0
-toolchain go1.22.2
+go 1.27.4
 
 require (
 	dario.cat/mergo v1.0.0

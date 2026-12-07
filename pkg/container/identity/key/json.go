@@ -55,6 +55,16 @@ func (k *JSONWebKey) Sign(message []byte) (string, error) {
 		sk.Curve = elliptic.P384()
 		sk.D = new(big.Int).SetBytes(d)
 
+		// Go 1.27's ecdsa.Sign routes through the FIPS path, which dereferences
+		// the public key. Restore X/Y from the JWK (present in every generated
+		// P-384 key) to avoid a nil-dereference panic.
+		if x, err := base64.RawURLEncoding.DecodeString(k.X); err == nil {
+			sk.PublicKey.X = new(big.Int).SetBytes(x)
+		}
+		if y, err := base64.RawURLEncoding.DecodeString(k.Y); err == nil {
+			sk.PublicKey.Y = new(big.Int).SetBytes(y)
+		}
+
 		digest := sha512.Sum384(message)
 		r, s, err := ecdsa.Sign(rand.Reader, &sk, digest[:])
 		if err != nil {

@@ -88,7 +88,7 @@
             pkgs.mkShell
               {
                 buildInputs = [
-                  pkgs.go_1_21
+                  pkgs.go_1_27
                   pkgs.gopls
                   pkgs.gotools
                   pkgs.go-tools
