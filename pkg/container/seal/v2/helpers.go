@@ -114,8 +114,13 @@ func signContainer(sigPriv *ecdsa.PrivateKey, headers *containerv1.Header, conta
 		return nil, nil, fmt.Errorf("unable to sign protected content: %w", err)
 	}
 
-	// Container signature
-	containerSig = append(r.Bytes(), s.Bytes()...)
+	// Container signature: serialize r||s at fixed width (each right-aligned
+	// in signatureSize/2 bytes) so the recipient's split is deterministic;
+	// big.Int encoding drops leading zeros, which would desync a fixed split.
+	rRaw, sRaw := r.Bytes(), s.Bytes()
+	containerSig = make([]byte, signatureSize)
+	copy(containerSig[signatureSize/2-len(rRaw):], rRaw)
+	copy(containerSig[signatureSize-len(sRaw):], sRaw)
 
 	// No error
 	return content, containerSig, nil

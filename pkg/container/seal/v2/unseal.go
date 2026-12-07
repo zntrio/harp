@@ -8,7 +8,6 @@ package v2
 import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
-	"crypto/sha512"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -120,23 +119,27 @@ func (a *adapter) unseal(container *containerv1.Container, identity, preSharedKe
 		return nil, fmt.Errorf("invalid ciphered content")
 	}
 
-	// Prepare protected content
-	protectedHash := computeProtectedHash(headerHash, payloadRaw)
-
 	// Extract signature / content
 	detachedSig := payloadRaw[:signatureSize]
 	content := payloadRaw[signatureSize:]
 
-	// Compute SHA-384 checksum
-	digest := sha512.Sum384(protectedHash)
+	// Compute protected content hash over the extracted content
+	protectedHash := computeProtectedHash(headerHash, content)
+
+	// Rebuild the signing public key from the container box
+	signPub := ecdsa.PublicKey{Curve: elliptic.P384()}
+	signPub.X, signPub.Y = elliptic.UnmarshalCompressed(elliptic.P384(), containerSignKeyRaw)
+	if signPub.X == nil {
+		return nil, errors.New("invalid signature key")
+	}
 
 	var (
 		r = big.NewInt(0).SetBytes(detachedSig[:48])
 		s = big.NewInt(0).SetBytes(detachedSig[48:])
 	)
 	// Validate signature
-	if ecdsa.Verify(&publicKey, digest[:], r, s) {
-		return nil, fmt.Errorf("unable to verify protected content: %w", err)
+	if !ecdsa.Verify(&signPub, protectedHash, r, s) {
+		return nil, fmt.Errorf("unable to verify protected content")
 	}
 
 	// Unmarshal inner container
