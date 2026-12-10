@@ -69,7 +69,7 @@ func kvPreflightVersionRequest(ctx context.Context, client *api.Client, secretPa
 	if options == nil {
 		return mountPath, 1, nil
 	}
-	optionMap, ok := options.(map[string]interface{})
+	optionMap, ok := options.(map[string]any)
 	if !ok {
 		return mountPath, 1, nil
 	}

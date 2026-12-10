@@ -58,7 +58,7 @@ func (s *kvv2Backend) List(ctx context.Context, path string) ([]string, error) {
 	}
 
 	// Check value type
-	r, ok := k.([]interface{})
+	r, ok := k.([]any)
 	if !ok {
 		return nil, fmt.Errorf("invalid response 'keys' is not a list (%T)", k)
 	}
@@ -115,7 +115,7 @@ func (s *kvv2Backend) ReadVersion(ctx context.Context, path string, version uint
 	if !ok {
 		return nil, nil, fmt.Errorf("unable to extract values for path %q, secret backend supposed to be a v2 but it's not", path)
 	}
-	metadata, ok := secret.Data["metadata"].(map[string]interface{})
+	metadata, ok := secret.Data["metadata"].(map[string]any)
 	if !ok {
 		return nil, nil, fmt.Errorf("unable to extract metadata for path %q, secret backend supposed to be a v2 but it's not", path)
 	}
@@ -140,14 +140,14 @@ func (s *kvv2Backend) ReadVersion(ctx context.Context, path string, version uint
 
 		// Check if response contains custom_metadata
 		if rawCustomMeta, ok := rawMeta.Data["custom_metadata"]; ok {
-			if customMeta, ok := rawCustomMeta.(map[string]interface{}); ok {
+			if customMeta, ok := rawCustomMeta.(map[string]any); ok {
 				metadata["custom_metadata"] = customMeta
 			}
 		}
 	}
 
 	// Return secret value and no error
-	return data.(map[string]interface{}), metadata, err
+	return data.(map[string]any), metadata, err
 }
 
 func (s *kvv2Backend) Write(ctx context.Context, path string, data SecretData) error {
@@ -187,7 +187,7 @@ func (s *kvv2Backend) WriteWithMeta(ctx context.Context, path string, data Secre
 	}
 
 	// Write data
-	_, err := s.logical.Write(vpath.AddPrefixToVKVPath(secretPath, s.mountPath, "data"), map[string]interface{}{
+	_, err := s.logical.Write(vpath.AddPrefixToVKVPath(secretPath, s.mountPath, "data"), map[string]any{
 		"data": data,
 	})
 	if err != nil {
@@ -196,7 +196,7 @@ func (s *kvv2Backend) WriteWithMeta(ctx context.Context, path string, data Secre
 
 	// Write metadata
 	if s.customMetadataEnabled && len(meta) > 0 {
-		_, err := s.logical.Write(vpath.AddPrefixToVKVPath(secretPath, s.mountPath, "metadata"), map[string]interface{}{
+		_, err := s.logical.Write(vpath.AddPrefixToVKVPath(secretPath, s.mountPath, "metadata"), map[string]any{
 			"custom_metadata": meta,
 		})
 		if err != nil {

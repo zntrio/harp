@@ -19,7 +19,7 @@ func addToCubbyhole(v logical.Logical, mountPath, secret string) (string, error)
 	secretPath := fmt.Sprintf("%s/harp/%s/%d", mountPath, uniuri.NewLen(64), time.Now().UnixNano())
 
 	// Insert the secret
-	_, err := v.Write(secretPath, map[string]interface{}{
+	_, err := v.Write(secretPath, map[string]any{
 		"s": secret,
 	})
 	if err != nil {

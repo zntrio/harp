@@ -15,8 +15,8 @@ import (
 // SecretGetter pull a secret from Vault using given path.
 //
 // To be used of template function.
-func SecretGetter(ctx context.Context, client *api.Client) func(string) (map[string]interface{}, error) {
-	return func(path string) (map[string]interface{}, error) {
+func SecretGetter(ctx context.Context, client *api.Client) func(string) (map[string]any, error) {
+	return func(path string) (map[string]any, error) {
 		// Create dedicated service reader
 		service, err := New(client, path, WithContext(ctx))
 		if err != nil {

@@ -109,7 +109,7 @@ func Test_KVV1_List(t *testing.T) {
 			prepare: func(logical *logical.MockLogical) {
 				logical.EXPECT().List("secrets/application/foo").Return(&vaultApi.Secret{
 					Data: SecretData{
-						"keys": []interface{}{},
+						"keys": []any{},
 					},
 				}, nil)
 			},
@@ -125,7 +125,7 @@ func Test_KVV1_List(t *testing.T) {
 			prepare: func(logical *logical.MockLogical) {
 				logical.EXPECT().List("secrets/application/foo").Return(&vaultApi.Secret{
 					Data: SecretData{
-						"keys": []interface{}{"secrets/application/foo/secret-1", "secrets/application/foo/secret-2"},
+						"keys": []any{"secrets/application/foo/secret-1", "secrets/application/foo/secret-2"},
 					},
 				}, nil)
 			},
@@ -272,7 +272,7 @@ func Test_vaultClient_Write(t *testing.T) {
 	type args struct {
 		ctx  context.Context
 		path string
-		data map[string]interface{}
+		data map[string]any
 	}
 	tests := []struct {
 		name    string

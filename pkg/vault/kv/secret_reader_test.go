@@ -87,7 +87,7 @@ func TestSecretReader_Found(t *testing.T) {
 	if err != nil {
 		t.Errorf("SecretReader() error = %v, expected nil", err)
 	}
-	expectedRes := map[string]interface{}{
+	expectedRes := map[string]any{
 		"key": "value",
 	}
 	if !reflect.DeepEqual(res, expectedRes) {

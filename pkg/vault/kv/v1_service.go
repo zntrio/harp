@@ -54,7 +54,7 @@ func (s *kvv1Backend) List(ctx context.Context, path string) ([]string, error) {
 	}
 
 	// Check value type
-	r, ok := k.([]interface{})
+	r, ok := k.([]any)
 	if !ok {
 		return nil, fmt.Errorf("invalid response 'keys' is not a list (%T)", k)
 	}

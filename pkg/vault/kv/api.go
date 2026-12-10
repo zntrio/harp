@@ -39,10 +39,10 @@ const (
 )
 
 // SecretData is a secret body.
-type SecretData map[string]interface{}
+type SecretData map[string]any
 
 // SecretMetadata is secret data attached metadata.
-type SecretMetadata map[string]interface{}
+type SecretMetadata map[string]any
 
 // SecretLister repesents secret key listing feature contract.
 type SecretLister interface {
