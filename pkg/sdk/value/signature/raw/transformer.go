@@ -24,7 +24,7 @@ import (
 )
 
 type rawTransformer struct {
-	key interface{}
+	key any
 }
 
 // -----------------------------------------------------------------------------
@@ -76,10 +76,7 @@ func (d *rawTransformer) To(ctx context.Context, input []byte) ([]byte, error) {
 		)
 		if signature.IsDeterministic(ctx) {
 			// Deterministic signature
-			r, s = rfc6979.SignECDSA(sk, digest, hf)
-			if r == nil {
-				errSig = errors.New("unable to apply determistic signature")
-			}
+			r, s, errSig = rfc6979.SignECDSA(sk, digest, hf)
 		} else {
 			// Sign
 			r, s, errSig = ecdsa.Sign(rand.Reader, sk, digest)

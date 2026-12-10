@@ -8,8 +8,6 @@ package diceware
 import (
 	"strings"
 	"testing"
-
-	fuzz "github.com/google/gofuzz"
 )
 
 func TestDiceware(t *testing.T) {
@@ -121,18 +119,11 @@ func TestPredefined(t *testing.T) {
 
 // -----------------------------------------------------------------------------
 
-func TestDiceware_Fuzz(t *testing.T) {
+func FuzzDiceware(f *testing.F) {
 	// Making sure that it never panics
-	for i := 0; i < 50; i++ {
-		f := fuzz.New()
-
-		// Prepare arguments
-		var wordCount int
-
-		// Fuzz input
-		f.Fuzz(&wordCount)
-
+	f.Add(5)
+	f.Fuzz(func(t *testing.T, count int) {
 		// Execute
-		Diceware(wordCount)
-	}
+		Diceware(count)
+	})
 }

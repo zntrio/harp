@@ -7,16 +7,13 @@ package raw
 
 import (
 	"context"
-	"encoding/json"
+	"strings"
 	"testing"
 
-	"github.com/go-jose/go-jose/v3"
+	"github.com/lestrrat-go/jwx/v4/jwk"
 	"github.com/stretchr/testify/assert"
-
 	"zntr.io/harp/v2/pkg/sdk/value/signature"
 )
-
-// -----------------------------------------------------------------------------
 
 var p256PrivateJWK = []byte(`{
     "kty": "EC",
@@ -49,20 +46,38 @@ var ed25519PrivateJWK = []byte(`{
     "x": "K5i0d37-eRk8-EPwo2bpcmM-HGmzLiqRtWnk7oR3FCs"
 }`)
 
-func mustDecodeJWK(input []byte) *jose.JSONWebKey {
-	var jwk jose.JSONWebKey
-	if err := json.Unmarshal(input, &jwk); err != nil {
+func mustDecodeJWK(input []byte) jwk.Key {
+	k, err := jwk.ParseKey(input)
+	if err != nil {
 		panic(err)
 	}
 
-	return &jwk
+	return k
+}
+
+func mustRawKey(k jwk.Key) any {
+	raw, err := jwk.Export[any](k)
+	if err != nil {
+		panic(err)
+	}
+
+	return raw
+}
+
+func mustPublicKey(k jwk.Key) any {
+	pub, err := k.PublicKey()
+	if err != nil {
+		panic(err)
+	}
+
+	return mustRawKey(pub)
 }
 
 // -----------------------------------------------------------------------------.
 func Test_rawTransformer_Roundtrip(t *testing.T) {
 	testcases := []struct {
 		name       string
-		privateKey *jose.JSONWebKey
+		privateKey jwk.Key
 	}{
 		{
 			name:       "ed25519",
@@ -84,11 +99,11 @@ func Test_rawTransformer_Roundtrip(t *testing.T) {
 	for _, tt := range testcases {
 		t.Run(tt.name, func(t *testing.T) {
 			signer := &rawTransformer{
-				key: tt.privateKey.Key,
+				key: mustRawKey(tt.privateKey),
 			}
 
 			verifier := &rawTransformer{
-				key: tt.privateKey.Public().Key,
+				key: mustPublicKey(tt.privateKey),
 			}
 
 			// Prepare context
@@ -109,7 +124,7 @@ func Test_rawTransformer_Roundtrip(t *testing.T) {
 func Test_rawTransformer_PreHashed(t *testing.T) {
 	testcases := []struct {
 		name       string
-		privateKey *jose.JSONWebKey
+		privateKey jwk.Key
 		input      []byte
 	}{
 		{
@@ -131,11 +146,11 @@ func Test_rawTransformer_PreHashed(t *testing.T) {
 	for _, tt := range testcases {
 		t.Run(tt.name, func(t *testing.T) {
 			signer := &rawTransformer{
-				key: tt.privateKey.Key,
+				key: mustRawKey(tt.privateKey),
 			}
 
 			verifier := &rawTransformer{
-				key: tt.privateKey.Public().Key,
+				key: mustPublicKey(tt.privateKey),
 			}
 
 			// Prepare context
@@ -155,7 +170,7 @@ func Test_rawTransformer_PreHashed(t *testing.T) {
 func Test_rawTransformer_Roundtrip_WithDeterministic(t *testing.T) {
 	testcases := []struct {
 		name       string
-		privateKey *jose.JSONWebKey
+		privateKey jwk.Key
 	}{
 		{
 			name:       "p256",
@@ -173,11 +188,11 @@ func Test_rawTransformer_Roundtrip_WithDeterministic(t *testing.T) {
 	for _, tt := range testcases {
 		t.Run(tt.name, func(t *testing.T) {
 			signer := &rawTransformer{
-				key: tt.privateKey.Key,
+				key: mustRawKey(tt.privateKey),
 			}
 
 			verifier := &rawTransformer{
-				key: tt.privateKey.Public().Key,
+				key: mustPublicKey(tt.privateKey),
 			}
 
 			// Prepare context
@@ -192,5 +207,123 @@ func Test_rawTransformer_Roundtrip_WithDeterministic(t *testing.T) {
 
 			assert.Equal(t, input, payload)
 		})
+	}
+}
+
+func Test_To_NilKey(t *testing.T) {
+	tf := &rawTransformer{key: nil}
+	if _, err := tf.To(context.Background(), []byte("x")); err == nil ||
+		!strings.Contains(err.Error(), "signer key must not be nil") {
+		t.Fatalf("expected nil-key error, got %v", err)
+	}
+}
+
+func Test_To_UnsupportedKey(t *testing.T) {
+	tf := &rawTransformer{key: "not-a-key"}
+	if _, err := tf.To(context.Background(), []byte("x")); err == nil ||
+		!strings.Contains(err.Error(), "key is not supported") {
+		t.Fatalf("expected unsupported-key error, got %v", err)
+	}
+}
+
+func Test_To_Detached(t *testing.T) {
+	signer := &rawTransformer{key: mustRawKey(mustDecodeJWK(p256PrivateJWK))}
+	ctx := signature.WithDetachedSignature(context.Background(), true)
+	sig, err := signer.To(ctx, []byte("test"))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	// A detached P256 signature is exactly 64 bytes (r || s), with no payload.
+	if len(sig) != 64 {
+		t.Fatalf("expected 64-byte detached signature, got %d", len(sig))
+	}
+}
+
+func Test_To_InvalidPreHashLength(t *testing.T) {
+	signer := &rawTransformer{key: mustRawKey(mustDecodeJWK(p256PrivateJWK))}
+	ctx := signature.WithInputPreHashed(context.Background(), true)
+	if _, err := signer.To(ctx, []byte("short")); err == nil ||
+		!strings.Contains(err.Error(), "invalid pre-hash length") {
+		t.Fatalf("expected pre-hash length error, got %v", err)
+	}
+}
+
+func Test_From_UnsupportedKey(t *testing.T) {
+	tf := &rawTransformer{key: "not-a-key"}
+	if _, err := tf.From(context.Background(), []byte("x")); err == nil ||
+		!strings.Contains(err.Error(), "key is not supported") {
+		t.Fatalf("expected unsupported-key error, got %v", err)
+	}
+}
+
+func Test_From_Ed25519_VerifyFail(t *testing.T) {
+	priv := mustDecodeJWK(ed25519PrivateJWK)
+	signer := &rawTransformer{key: mustRawKey(priv)}
+	verifier := &rawTransformer{key: mustPublicKey(priv)}
+
+	signed, err := signer.To(context.Background(), []byte("test"))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	tampered := append([]byte(nil), signed...)
+	tampered[0] ^= 0xFF
+	if _, err := verifier.From(context.Background(), tampered); err == nil ||
+		!strings.Contains(err.Error(), "unable to validate input signature") {
+		t.Fatalf("expected validation error, got %v", err)
+	}
+}
+
+func Test_From_Ecdsa_TooShort(t *testing.T) {
+	priv := mustDecodeJWK(p256PrivateJWK)
+	verifier := &rawTransformer{key: mustPublicKey(priv)}
+	if _, err := verifier.From(context.Background(), []byte("short")); err == nil ||
+		!strings.Contains(err.Error(), "too short signature") {
+		t.Fatalf("expected too-short error, got %v", err)
+	}
+}
+
+func Test_From_Ecdsa_VerifyFail(t *testing.T) {
+	priv := mustDecodeJWK(p256PrivateJWK)
+	signer := &rawTransformer{key: mustRawKey(priv)}
+	verifier := &rawTransformer{key: mustPublicKey(priv)}
+
+	signed, err := signer.To(context.Background(), []byte("test"))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	tampered := append([]byte(nil), signed...)
+	tampered[0] ^= 0xFF
+	if _, err := verifier.From(context.Background(), tampered); err == nil ||
+		!strings.Contains(err.Error(), "unable to validate input signature") {
+		t.Fatalf("expected validation error, got %v", err)
+	}
+}
+
+func Test_From_InvalidPreHashLength(t *testing.T) {
+	priv := mustDecodeJWK(p256PrivateJWK)
+	verifier := &rawTransformer{key: mustPublicKey(priv)}
+	ctx := signature.WithInputPreHashed(context.Background(), true)
+
+	// 64-byte signature followed by a digest of the wrong length.
+	input := append(make([]byte, 64), []byte("short")...)
+	if _, err := verifier.From(ctx, input); err == nil ||
+		!strings.Contains(err.Error(), "invalid pre-hash length") {
+		t.Fatalf("expected pre-hash length error, got %v", err)
+	}
+}
+
+func Test_hashFromCurve_Unsupported(t *testing.T) {
+	tf := &rawTransformer{}
+	if _, err := tf.hashFromCurve(nil); err == nil ||
+		!strings.Contains(err.Error(), "current curve is not supported") {
+		t.Fatalf("expected unsupported-curve error, got %v", err)
+	}
+}
+
+func Test_privateKeySizeFromCurve_Unsupported(t *testing.T) {
+	tf := &rawTransformer{}
+	if _, err := tf.privateKeySizeFromCurve(nil); err == nil ||
+		!strings.Contains(err.Error(), "current curve is not supported") {
+		t.Fatalf("expected unsupported-curve error, got %v", err)
 	}
 }

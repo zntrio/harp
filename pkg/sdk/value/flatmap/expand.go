@@ -13,12 +13,13 @@ import (
 
 // Expand takes a map and a key (prefix) and expands that value into
 // a more complex structure. This is the reverse of the Flatten operation.
-func Expand(m bundle.KV, key string) interface{} {
+func Expand(m bundle.KV, key string) any {
 	// If the key is exactly a key in the map, just return it
 	if v, ok := m[key]; ok {
-		if v == "true" {
+		switch v {
+		case "true":
 			return true
-		} else if v == "false" {
+		case "false":
 			return false
 		}
 

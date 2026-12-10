@@ -7,8 +7,6 @@ package password
 
 import (
 	"testing"
-
-	fuzz "github.com/google/gofuzz"
 )
 
 func TestFromProfile(t *testing.T) {
@@ -102,41 +100,29 @@ func TestPredefined(t *testing.T) {
 
 // -----------------------------------------------------------------------------
 
-func TestGenerate_Fuzz(t *testing.T) {
+func FuzzGenerate(f *testing.F) {
 	// Making sure that it never panics
-	for i := 0; i < 50; i++ {
-		f := fuzz.New()
-
-		// Prepare arguments
-		var (
-			length, numDigits, numSymbol int
-			noUpper, allowRepeat         bool
-		)
-
-		// Fuzz input
-		f.Fuzz(&length)
-		f.Fuzz(&numDigits)
-		f.Fuzz(&numSymbol)
-		f.Fuzz(&noUpper)
-		f.Fuzz(&allowRepeat)
-
+	f.Add(32, 10, 10, false, true)
+	f.Fuzz(func(t *testing.T, length, numDigits, numSymbol int, noUpper, allowRepeat bool) {
 		// Execute
 		Generate(length, numDigits, numSymbol, noUpper, allowRepeat)
-	}
+	})
 }
 
-func TestFromProfile_Fuzz(t *testing.T) {
+func FuzzFromProfile(f *testing.F) {
 	// Making sure that it never panics
-	for i := 0; i < 50; i++ {
-		f := fuzz.New()
-
+	f.Add(32, 10, 10, false, true)
+	f.Fuzz(func(t *testing.T, length, numDigits, numSymbol int, noUpper, allowRepeat bool) {
 		// Prepare arguments
-		var p Profile
-
-		// Fuzz input
-		f.Fuzz(&p)
+		p := Profile{
+			Length:      length,
+			NumDigits:   numDigits,
+			NumSymbol:   numSymbol,
+			NoUpper:     noUpper,
+			AllowRepeat: allowRepeat,
+		}
 
 		// Execute
 		FromProfile(&p)
-	}
+	})
 }

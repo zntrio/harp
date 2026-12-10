@@ -5,7 +5,11 @@
 
 package crypto
 
-import "testing"
+import (
+	"encoding/base64"
+	"strings"
+	"testing"
+)
 
 func TestKey(t *testing.T) {
 	tests := []struct {
@@ -53,5 +57,36 @@ func TestKey(t *testing.T) {
 				return
 			}
 		})
+	}
+}
+
+func Test_Key(t *testing.T) {
+	for _, keyType := range []string{
+		"aes:128", "aes:192", "aes:256",
+		"aes:siv", "secretbox", "chacha20", "fernet",
+	} {
+		keyType := keyType
+		t.Run(keyType, func(t *testing.T) {
+			key, err := Key(keyType)
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if key == "" {
+				t.Fatal("expected a non-empty key")
+			}
+			// Every non-fernet key is base64-encoded.
+			if keyType != "fernet" {
+				if _, err := base64.StdEncoding.DecodeString(key); err != nil {
+					t.Fatalf("key is not valid base64: %v", err)
+				}
+			}
+		})
+	}
+}
+
+func Test_Key_Invalid(t *testing.T) {
+	if _, err := Key("not-a-keytype"); err == nil ||
+		!strings.Contains(err.Error(), "invalid keytype") {
+		t.Fatalf("expected invalid keytype error, got %v", err)
 	}
 }

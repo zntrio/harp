@@ -52,7 +52,7 @@ func PBtoYAML(msg proto.Message) ([]byte, error) {
 	}
 
 	// Decode input as JSON
-	var jsonObj interface{}
+	var jsonObj any
 	if errDecode := yaml.Unmarshal(pb, &jsonObj); errDecode != nil {
 		return nil, fmt.Errorf("unable to decode JSON input: %w", errDecode)
 	}
@@ -87,9 +87,9 @@ func loadFromYAML(r io.Reader) (io.Reader, error) {
 	}
 
 	// Decode as YAML any object
-	var specBody interface{}
+	var specBody any
 	if errYaml := yaml.Unmarshal(in, &specBody); errYaml != nil {
-		return nil, fmt.Errorf("unable to decode spec as YAML: %w", err)
+		return nil, fmt.Errorf("unable to decode spec as YAML: %w", errYaml)
 	}
 
 	// Convert map[interface{}]interface{} to a JSON serializable struct
@@ -109,10 +109,10 @@ func loadFromYAML(r io.Reader) (io.Reader, error) {
 }
 
 // Converts map[interface{}]interface{} into map[string]interface{} for json.Marshaler.
-func convertMapStringInterface(val interface{}) (interface{}, error) {
+func convertMapStringInterface(val any) (any, error) {
 	switch items := val.(type) {
-	case map[interface{}]interface{}:
-		result := map[string]interface{}{}
+	case map[any]any:
+		result := map[string]any{}
 		for k, v := range items {
 			key, ok := k.(string)
 			if !ok {
@@ -125,7 +125,7 @@ func convertMapStringInterface(val interface{}) (interface{}, error) {
 			result[key] = value
 		}
 		return result, nil
-	case []interface{}:
+	case []any:
 		for k, v := range items {
 			value, err := convertMapStringInterface(v)
 			if err != nil {

@@ -45,7 +45,7 @@ func Transformer(key string) (value.Transformer, error) {
 		recipients := []age.Recipient{}
 		for _, r := range recipientRaw {
 			// Check given keys
-			k, err := age.ParseX25519Recipient(r)
+			k, err := age.ParseHybridRecipient(r)
 			if err != nil {
 				return nil, fmt.Errorf("age: unable to initialize age transformer, %q is an invalid recipient: %w", r, err)
 			}
@@ -68,9 +68,19 @@ func Transformer(key string) (value.Transformer, error) {
 		identities := []age.Identity{}
 		for _, r := range identityRaw {
 			// Check given keys
-			k, err := age.ParseX25519Identity(r)
-			if err != nil {
-				return nil, fmt.Errorf("age: unable to initialize age transformer, %q is an invalid identity: %w", r, err)
+			var k age.Identity
+			if strings.HasPrefix(r, "AGE-SECRET-KEY-PQ-") {
+				hi, err := age.ParseHybridIdentity(r)
+				if err != nil {
+					return nil, fmt.Errorf("age: unable to initialize age transformer, %q is an invalid identity: %w", r, err)
+				}
+				k = hi
+			} else {
+				xi, err := age.ParseX25519Identity(r)
+				if err != nil {
+					return nil, fmt.Errorf("age: unable to initialize age transformer, %q is an invalid identity: %w", r, err)
+				}
+				k = xi
 			}
 
 			// Add to identities

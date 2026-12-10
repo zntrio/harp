@@ -7,11 +7,10 @@ package paseto
 
 import (
 	"encoding/base64"
-	"encoding/json"
 	"fmt"
 	"strings"
 
-	"github.com/go-jose/go-jose/v3"
+	"github.com/lestrrat-go/jwx/v4/jwk"
 	"zntr.io/harp/v2/pkg/sdk/value"
 	"zntr.io/harp/v2/pkg/sdk/value/signature"
 )
@@ -32,13 +31,19 @@ func Transformer(key string) (value.Transformer, error) {
 	}
 
 	// Check JWK encoding
-	var jwk jose.JSONWebKey
-	if errJSON := json.Unmarshal(keyRaw, &jwk); errJSON != nil {
+	jwkKey, errJSON := jwk.ParseKey(keyRaw)
+	if errJSON != nil {
 		return nil, fmt.Errorf("unable to decode the transformer key: %w", errJSON)
+	}
+
+	// Extract the raw key
+	rawKey, errExport := jwk.Export[any](jwkKey)
+	if errExport != nil {
+		return nil, fmt.Errorf("unable to decode the transformer key: %w", errExport)
 	}
 
 	// Delegate to instance
 	return &pasetoTransformer{
-		key: jwk.Key,
-	}, err
+		key: rawKey,
+	}, nil
 }

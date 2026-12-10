@@ -9,7 +9,7 @@ import "testing"
 
 func TestIsNil(t *testing.T) {
 	type args struct {
-		c interface{}
+		c any
 	}
 	tests := []struct {
 		name string

@@ -37,14 +37,14 @@ func LimitCopy(dst io.Writer, src io.Reader, maxSize uint64) (uint64, error) {
 		written, err := io.CopyN(dst, src, int64(pageSize))
 		if err != nil {
 			if errors.Is(err, io.EOF) {
-				writtenLength += uint64(written)
+				writtenLength += uint64(written) //nolint:gosec // conversion is bounded by construction
 				break
 			}
 			return writtenLength, fmt.Errorf("unable to stream source data to destination: %w", err)
 		}
 
 		// Add to length
-		writtenLength += uint64(written)
+		writtenLength += uint64(written) //nolint:gosec // conversion is bounded by construction
 	}
 
 	// Check max size

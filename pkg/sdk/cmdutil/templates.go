@@ -44,8 +44,9 @@ func (s normalizer) trim() normalizer {
 }
 
 func (s normalizer) indent() normalizer {
-	indentedLines := []string{}
-	for _, line := range strings.Split(s.string, "\n") {
+	lines := strings.Split(s.string, "\n")
+	indentedLines := make([]string, 0, len(lines))
+	for _, line := range lines {
 		trimmed := strings.TrimSpace(line)
 		indented := Indentation + trimmed
 		indentedLines = append(indentedLines, indented)

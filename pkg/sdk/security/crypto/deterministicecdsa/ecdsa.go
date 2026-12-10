@@ -37,9 +37,13 @@ func GenerateKey(c elliptic.Curve, rand io.Reader) (*ecdsa.PrivateKey, error) {
 		return nil, err
 	}
 
-	priv := new(ecdsa.PrivateKey)
-	priv.PublicKey.Curve = c
-	priv.D = k
-	priv.PublicKey.X, priv.PublicKey.Y = c.ScalarBaseMult(k.Bytes())
+	// Parsing the raw scalar derives the public key, without touching the
+	// deprecated raw key fields.
+	scalar := k.FillBytes(make([]byte, (c.Params().BitSize+7)/8))
+	priv, err := ecdsa.ParseRawPrivateKey(c, scalar)
+	if err != nil {
+		return nil, err
+	}
+
 	return priv, nil
 }

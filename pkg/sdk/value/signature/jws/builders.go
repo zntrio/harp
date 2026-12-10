@@ -7,12 +7,12 @@ package jws
 
 import (
 	"encoding/base64"
-	"encoding/json"
 	"fmt"
 	"strings"
 
 	"github.com/dchest/uniuri"
-	"github.com/go-jose/go-jose/v3"
+	"github.com/lestrrat-go/jwx/v4/jwa"
+	"github.com/lestrrat-go/jwx/v4/jwk"
 	"zntr.io/harp/v2/pkg/sdk/value"
 	"zntr.io/harp/v2/pkg/sdk/value/signature"
 )
@@ -33,17 +33,25 @@ func Transformer(key string) (value.Transformer, error) {
 	}
 
 	// Check JWK encoding
-	var jwk jose.JSONWebKey
-	if errJSON := json.Unmarshal(keyRaw, &jwk); errJSON != nil {
+	jwkKey, errJSON := jwk.ParseKey(keyRaw)
+	if errJSON != nil {
 		return nil, fmt.Errorf("unable to decode the transformer key: %w", errJSON)
+	}
+
+	// Resolve the signing algorithm from the JWK. Best effort: go-jose
+	// only failed inside NewSigner (i.e. at signing time) when `alg` was
+	// missing or unusable, so a JWK without one is kept and fails later.
+	var alg jwa.SignatureAlgorithm
+	if algIf, ok := jwkKey.Algorithm(); ok {
+		if sigAlg, ok := algIf.(jwa.SignatureAlgorithm); ok {
+			alg = sigAlg
+		}
 	}
 
 	// Return transformer implementation
 	return &jwsTransformer{
-		key: jose.SigningKey{
-			Algorithm: jose.SignatureAlgorithm(jwk.Algorithm),
-			Key:       &jwk,
-		},
+		key: jwkKey,
+		alg: alg,
 	}, nil
 }
 

@@ -19,7 +19,7 @@ import (
 
 // Load a config
 // Apply defaults first, then environment, then finally config file.
-func Load(conf interface{}, envPrefix, cfgFile string) error {
+func Load(conf any, envPrefix, cfgFile string) error {
 	// Apply defaults first
 	defaults.SetDefaults(conf)
 

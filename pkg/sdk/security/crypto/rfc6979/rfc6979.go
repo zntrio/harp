@@ -15,7 +15,7 @@ import (
 )
 
 // https://tools.ietf.org/html/rfc6979#section-3.2
-func generateSecret(q, x *big.Int, alg func() hash.Hash, digest []byte, test func(*big.Int) bool) {
+func generateSecret(q, x *big.Int, alg func() hash.Hash, digest []byte, test func(*big.Int) (bool, error)) error {
 	qlen := q.BitLen()
 	holen := alg().Size()
 	rolen := (qlen + 7) >> 3
@@ -52,8 +52,14 @@ func generateSecret(q, x *big.Int, alg func() hash.Hash, digest []byte, test fun
 
 		// Step H3
 		secret := bits2int(t, qlen)
-		if secret.Cmp(one) >= 0 && secret.Cmp(q) < 0 && test(secret) {
-			return
+		if secret.Cmp(one) >= 0 && secret.Cmp(q) < 0 {
+			ok, err := test(secret)
+			if err != nil {
+				return err
+			}
+			if ok {
+				return nil
+			}
 		}
 		k = mac(alg, k, append(v, 0x00), k)
 		v = mac(alg, k, v, v)

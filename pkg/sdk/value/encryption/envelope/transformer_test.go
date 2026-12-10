@@ -8,13 +8,15 @@ package envelope
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
-
 	"zntr.io/harp/v2/pkg/sdk/value"
 	"zntr.io/harp/v2/pkg/sdk/value/encryption/secretbox"
+	"zntr.io/harp/v2/pkg/sdk/value/mock"
 )
 
 type testEnvelopeService struct{}
@@ -261,5 +263,107 @@ func Test_Envelope_Transformer_Error(t *testing.T) {
 				t.Errorf("%q. Envelope.To/From():\n-got/+want\ndiff %s", testCase.name, diff)
 			}
 		})
+	}
+}
+
+type errorEnvelopeService struct{}
+
+func (s *errorEnvelopeService) Encrypt(context.Context, []byte) ([]byte, error) {
+	return nil, errors.New("encrypt boom")
+}
+
+func (s *errorEnvelopeService) Decrypt(context.Context, []byte) ([]byte, error) {
+	return nil, errors.New("decrypt boom")
+}
+
+// failingFactory returns an error instead of a transformer.
+func failingFactory(string) (value.Transformer, error) {
+	return nil, errors.New("factory boom")
+}
+
+// payloadTransformerFactory returns a transformer whose To/From always fail.
+func payloadTransformerFactory(string) (value.Transformer, error) {
+	return mock.Transformer(errors.New("payload boom")), nil
+}
+
+func Test_To_EncryptError(t *testing.T) {
+	ut, err := Transformer(&errorEnvelopeService{}, secretbox.Transformer)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if _, err := ut.To(context.Background(), []byte("foo")); err == nil ||
+		!strings.Contains(err.Error(), "unable to encrypt dek") {
+		t.Fatalf("expected encrypt-dek error, got %v", err)
+	}
+}
+
+func Test_To_FactoryError(t *testing.T) {
+	ut, err := Transformer(&testEnvelopeService{}, failingFactory)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if _, err := ut.To(context.Background(), []byte("foo")); err == nil ||
+		!strings.Contains(err.Error(), "unable to initialize payload transformer") {
+		t.Fatalf("expected factory error, got %v", err)
+	}
+}
+
+func Test_To_PayloadError(t *testing.T) {
+	ut, err := Transformer(&testEnvelopeService{}, payloadTransformerFactory)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if _, err := ut.To(context.Background(), []byte("foo")); err == nil ||
+		!strings.Contains(err.Error(), "unable to encrypt data using dek") {
+		t.Fatalf("expected payload error, got %v", err)
+	}
+}
+
+// validInput produces a well-formed envelope ciphertext using the working service.
+func validInput(t *testing.T) []byte {
+	t.Helper()
+	ut, err := Transformer(&testEnvelopeService{}, secretbox.Transformer)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	in, err := ut.To(context.Background(), []byte("foo"))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	return in
+}
+
+func Test_From_DecryptError(t *testing.T) {
+	in := validInput(t)
+	ut, err := Transformer(&errorEnvelopeService{}, secretbox.Transformer)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if _, err := ut.From(context.Background(), in); err == nil ||
+		!strings.Contains(err.Error(), "unable to decrypt dek") {
+		t.Fatalf("expected decrypt-dek error, got %v", err)
+	}
+}
+
+func Test_From_FactoryError(t *testing.T) {
+	in := validInput(t)
+	ut, err := Transformer(&testEnvelopeService{}, failingFactory)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if _, err := ut.From(context.Background(), in); err == nil ||
+		!strings.Contains(err.Error(), "unable to initialize payload transformer") {
+		t.Fatalf("expected factory error, got %v", err)
+	}
+}
+
+func Test_From_PayloadError(t *testing.T) {
+	in := validInput(t)
+	ut, err := Transformer(&testEnvelopeService{}, payloadTransformerFactory)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if _, err := ut.From(context.Background(), in); err == nil {
+		t.Fatal("expected a delegated payload error")
 	}
 }

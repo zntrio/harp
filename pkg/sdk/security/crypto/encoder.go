@@ -21,8 +21,10 @@ import (
 	"encoding/pem"
 	"fmt"
 
-	jose "github.com/go-jose/go-jose/v3"
-	"github.com/go-jose/go-jose/v3/jwt"
+	"github.com/lestrrat-go/jwx/v4/jwa"
+	"github.com/lestrrat-go/jwx/v4/jwe"
+	"github.com/lestrrat-go/jwx/v4/jwk"
+	"github.com/lestrrat-go/jwx/v4/jws"
 	"github.com/pkg/errors"
 	"go.step.sm/crypto/pemutil"
 	"zntr.io/harp/v2/build/fips"
@@ -35,14 +37,11 @@ import (
 )
 
 // ToJWK encodes given key using JWK.
-func ToJWK(key interface{}) (string, error) {
+func ToJWK(key any) (string, error) {
 	// Check key
 	if types.IsNil(key) {
 		return "", fmt.Errorf("unable to encode nil key")
 	}
-
-	// Wrap key
-	keyWrapper := jose.JSONWebKey{Key: key, KeyID: ""}
 
 	// Don't process Ed25519 keys
 	if fips.Enabled() {
@@ -52,17 +51,25 @@ func ToJWK(key interface{}) (string, error) {
 		}
 	}
 
+	// Import key as JWK
+	jwkKey, err := jwk.Import[jwk.Key](key)
+	if err != nil {
+		return "", err
+	}
+
 	// Generate thumbprint
-	thumb, err := keyWrapper.Thumbprint(crypto.SHA512_256)
+	thumb, err := jwkKey.Thumbprint(crypto.SHA512_256)
 	if err != nil {
 		return "", err
 	}
 
 	// Assign thumbprint
-	keyWrapper.KeyID = base64.URLEncoding.EncodeToString(thumb)
+	if err := jwkKey.Set("kid", base64.URLEncoding.EncodeToString(thumb)); err != nil {
+		return "", err
+	}
 
 	// Marshal private as JSON
-	payload, err := keyWrapper.MarshalJSON()
+	payload, err := json.Marshal(jwkKey)
 	if err != nil {
 		return "", err
 	}
@@ -72,43 +79,62 @@ func ToJWK(key interface{}) (string, error) {
 }
 
 // FromJWK parses a JWK and return wrapped keys.
-func FromJWK(jwk string) (interface{}, error) {
-	var k jose.JSONWebKey
-
+func FromJWK(jwkStr string) (any, error) {
 	// Decode JWK
-	if err := json.Unmarshal([]byte(jwk), &k); err != nil {
+	jwkKey, err := jwk.ParseKey([]byte(jwkStr))
+	if err != nil {
+		return nil, fmt.Errorf("unable to decode JWK: %w", err)
+	}
+
+	// Extract the raw key
+	rawKey, err := jwk.Export[any](jwkKey)
+	if err != nil {
 		return nil, fmt.Errorf("unable to decode JWK: %w", err)
 	}
 
 	// Don't process Ed25519 keys
 	if fips.Enabled() {
-		switch k.Key.(type) {
+		switch rawKey.(type) {
 		case ed25519.PrivateKey, ed25519.PublicKey:
 			return "", errors.New("ed25519 key processing is disabled in FIPS Mode")
 		}
 	}
 
-	if k.IsPublic() {
-		// No error
+	isPrivate, errPriv := jwk.IsPrivateKey(jwkKey)
+	if errPriv != nil {
+		// Symmetric (oct) key: go-jose's IsPublic() reports false for these
+		// and Public() yields a zero JWK, so mirror {Private: raw, Public: nil}.
 		return struct {
-			Public interface{}
-		}{
-			Public: k.Key,
-		}, nil
+			Private any
+			Public  any
+		}{Private: rawKey}, nil
 	}
 
-	// No error
+	if isPrivate {
+		pubKey, errPub := jwkKey.PublicKey()
+		if errPub != nil {
+			return nil, fmt.Errorf("unable to decode JWK: %w", errPub)
+		}
+
+		var pubRaw any
+		pubRaw, err = jwk.Export[any](pubKey)
+		if err != nil {
+			return nil, fmt.Errorf("unable to decode JWK: %w", err)
+		}
+
+		return struct {
+			Private any
+			Public  any
+		}{Private: rawKey, Public: pubRaw}, nil
+	}
+
 	return struct {
-		Private interface{}
-		Public  interface{}
-	}{
-		Private: k.Key,
-		Public:  k.Public().Key,
-	}, nil
+		Public any
+	}{Public: rawKey}, nil
 }
 
 // ToPEM encodes the given key using PEM.
-func ToPEM(key interface{}) (string, error) {
+func ToPEM(key any) (string, error) {
 	// Check key
 	if types.IsNil(key) {
 		return "", fmt.Errorf("unable to encode nil key")
@@ -132,7 +158,7 @@ func ToPEM(key interface{}) (string, error) {
 }
 
 // KeyToBytes encodes the given crypto key as a byte array.
-func KeyToBytes(key interface{}) ([]byte, error) {
+func KeyToBytes(key any) ([]byte, error) {
 	// Check key
 	if types.IsNil(key) {
 		return nil, fmt.Errorf("unable to encode nil key")
@@ -161,7 +187,10 @@ func KeyToBytes(key interface{}) ([]byte, error) {
 			return nil, err
 		}
 	case *ecdsa.PublicKey:
-		out = elliptic.MarshalCompressed(k.Curve, k.X, k.Y)
+		out, err = CompressedPublicKey(k)
+		if err != nil {
+			return nil, err
+		}
 	case ed25519.PublicKey:
 		if fips.Enabled() {
 			return nil, errors.New("ed25519 private key processing is disabled in FIPS Mode")
@@ -201,7 +230,7 @@ func EncryptPEM(pemData, passphrase string) (string, error) {
 }
 
 // ToSSH encodes the given key as SSH key.
-func ToSSH(key interface{}) (string, error) {
+func ToSSH(key any) (string, error) {
 	var result []byte
 
 	// Check key
@@ -236,14 +265,19 @@ func ToSSH(key interface{}) (string, error) {
 	return string(result), nil
 }
 
-// EncryptJWE encrypts input as JWE token.
-func EncryptJWE(key string, payload interface{}) (string, error) {
-	// Prepare encrypter
-	encrypter, err := jose.NewEncrypter(jose.A128GCM, jose.Recipient{Algorithm: jose.PBES2_HS256_A128KW, Key: key}, nil)
-	if err != nil {
-		return "", fmt.Errorf("unable to initialize JWE encrypter: %w", err)
-	}
+// defaultPBES2Count is the PBKDF2 iteration count used by EncryptJWE.
+// It follows the jwx/v4 default and OWASP guidance for PBES2-HS256+A128KW.
+// NOTE: jwx/v3 consumers enforce a 10000-iteration ceiling and will reject
+// tokens produced here; acceptable once v3 consumers are retired.
+const defaultPBES2Count = 600000
 
+// maxPBES2Count is the highest PBKDF2 iteration count DecryptJWE accepts.
+// It covers tokens produced with earlier jwx/v4 defaults (up to 600000)
+// as well as any other PBES2 producer in the ecosystem.
+const maxPBES2Count = 1000000
+
+// EncryptJWE encrypts input as JWE token.
+func EncryptJWE(key string, payload any) (string, error) {
 	// Marshal payload
 	payloadBytes, err := json.Marshal(payload)
 	if err != nil {
@@ -251,33 +285,34 @@ func EncryptJWE(key string, payload interface{}) (string, error) {
 	}
 
 	// Encrypt
-	object, err := encrypter.Encrypt(payloadBytes)
+	object, err := jwe.Encrypt(payloadBytes,
+		jwe.WithKey(jwa.PBES2_HS256_A128KW(), []byte(key)),
+		jwe.WithContentEncryption(jwa.A128GCM()),
+		jwe.WithPBES2Count(defaultPBES2Count),
+	)
 	if err != nil {
 		return "", fmt.Errorf("unable to encrypt payload: %w", err)
 	}
 
 	// Return JWE
-	return object.CompactSerialize()
+	return string(object), nil
 }
 
 // DecryptJWE decrypt a JWE token.
-func DecryptJWE(key, token string) (interface{}, error) {
-	// Parse JWE token
-	object, err := jose.ParseEncrypted(token)
-	if err != nil {
-		return "", fmt.Errorf("unable to parse JWE assertion: %w", err)
-	}
-
+func DecryptJWE(key, token string) (any, error) {
 	// Decrypt token using given key.
-	payloadBytes, err := object.Decrypt(key)
+	payloadBytes, err := jwe.Decrypt([]byte(token),
+		jwe.WithKey(jwa.PBES2_HS256_A128KW(), []byte(key)),
+		jwe.WithMaxPBES2Count(maxPBES2Count),
+	)
 	if err != nil {
-		return "", fmt.Errorf("unable to decrypt JWE: %w", err)
+		return nil, fmt.Errorf("unable to decrypt JWE: %w", err)
 	}
 
 	// Decode payload
-	var data interface{}
+	var data any
 	if err := json.Unmarshal(payloadBytes, &data); err != nil {
-		return "", fmt.Errorf("unable to decode payload: %w", err)
+		return nil, fmt.Errorf("unable to decode payload: %w", err)
 	}
 
 	// No error
@@ -285,35 +320,29 @@ func DecryptJWE(key, token string) (interface{}, error) {
 }
 
 // ToJWS returns a JWT token.
-func ToJWS(payload, privkey interface{}) (string, error) {
-	var alg jose.SignatureAlgorithm
+func ToJWS(payload, privkey any) (string, error) {
+	var alg jwa.SignatureAlgorithm
 
 	// Select appropriate algorithm
 	switch k := privkey.(type) {
 	case *rsa.PrivateKey:
-		alg = jose.RS256
+		alg = jwa.RS256()
 	case *ecdsa.PrivateKey:
 		switch k.Curve {
 		case elliptic.P256():
-			alg = jose.ES256
+			alg = jwa.ES256()
 		case elliptic.P384():
-			alg = jose.ES384
+			alg = jwa.ES384()
 		case elliptic.P521():
-			alg = jose.ES512
+			alg = jwa.ES512()
 		}
 	case ed25519.PrivateKey:
 		if fips.Enabled() {
 			return "", errors.New("signature with Ed25519 key is disabled in FIPS Mode")
 		}
-		alg = jose.EdDSA
+		alg = jwa.EdDSA()
 	default:
 		return "", fmt.Errorf("this private key type is not supported '%T'", privkey)
-	}
-
-	// Create a signer
-	signer, err := jose.NewSigner(jose.SigningKey{Algorithm: alg, Key: privkey}, nil)
-	if err != nil {
-		return "", fmt.Errorf("unable to initialize signer: %w", err)
 	}
 
 	// Encode payload
@@ -323,68 +352,105 @@ func ToJWS(payload, privkey interface{}) (string, error) {
 	}
 
 	// Sign the token
-	object, err := signer.Sign(payloadBytes)
+	object, err := jws.Sign(payloadBytes, jws.WithKey(alg, privkey))
 	if err != nil {
 		return "", fmt.Errorf("unable to sign payload: %w", err)
 	}
 
-	// Serialize final token
-	serialize, err := object.CompactSerialize()
-	if err != nil {
-		return "", fmt.Errorf("unable to generate final token: %w", err)
-	}
-
 	// No error
-	return serialize, nil
+	return string(object), nil
+}
+
+// jwsHeaders converts each signature's protected headers to plain maps.
+func jwsHeaders(msg *jws.Message) ([]map[string]any, error) {
+	sigs := msg.Signatures()
+	headers := make([]map[string]any, 0, len(sigs))
+	for _, sig := range sigs {
+		hdr := sig.ProtectedHeaders()
+		m := make(map[string]any)
+		for _, name := range hdr.Keys() {
+			v, ok := hdr.Field(name)
+			if !ok {
+				return nil, fmt.Errorf("unable to extract claims from token: header %q missing", name)
+			}
+			m[name] = v
+		}
+		headers = append(headers, m)
+	}
+	return headers, nil
 }
 
 // ParseJWT unpack a JWT without signature verification.
-func ParseJWT(token string) (interface{}, error) {
+func ParseJWT(token string) (any, error) {
 	// Parse token
-	t, err := jwt.ParseSigned(token)
+	msg, err := jws.Parse([]byte(token))
 	if err != nil {
 		return nil, fmt.Errorf("unable to parse input token: %w", err)
 	}
 
 	// Extract claims without verification
-	var claims map[string]interface{}
-	if err := t.UnsafeClaimsWithoutVerification(&claims); err != nil {
+	var claims map[string]any
+	if err := json.Unmarshal(msg.Payload(), &claims); err != nil {
 		return nil, fmt.Errorf("unable to extract claims from token: %w", err)
 	}
 
+	headers, err := jwsHeaders(msg)
+	if err != nil {
+		return nil, err
+	}
+
 	return struct {
-		Headers []jose.Header
-		Claims  map[string]interface{}
+		Headers []map[string]any
+		Claims  map[string]any
 	}{
-		Headers: t.Headers,
+		Headers: headers,
 		Claims:  claims,
 	}, nil
 }
 
-func VerifyJWT(token string, key interface{}) (interface{}, error) {
+func VerifyJWT(token string, key any) (any, error) {
 	// Parse token
-	t, err := jwt.ParseSigned(token)
+	msg, err := jws.Parse([]byte(token))
 	if err != nil {
 		return nil, fmt.Errorf("unable to parse input token: %w", err)
 	}
 
-	// Extract claims without verification
-	var claims map[string]interface{}
-	if err := t.Claims(key, &claims); err != nil {
+	if len(msg.Signatures()) == 0 {
+		return nil, fmt.Errorf("unable to parse input token: no signature found")
+	}
+
+	alg, ok := msg.Signatures()[0].ProtectedHeaders().Algorithm()
+	if !ok {
+		return nil, fmt.Errorf("unable to extract claims from token: token has no algorithm")
+	}
+
+	// Verify signature and extract claims
+	payload, err := jws.Verify([]byte(token), jws.WithKey(alg, key))
+	if err != nil {
 		return nil, fmt.Errorf("unable to extract claims from token: %w", err)
 	}
 
+	var claims map[string]any
+	if err := json.Unmarshal(payload, &claims); err != nil {
+		return nil, fmt.Errorf("unable to extract claims from token: %w", err)
+	}
+
+	headers, err := jwsHeaders(msg)
+	if err != nil {
+		return nil, err
+	}
+
 	return struct {
-		Headers []jose.Header
-		Claims  map[string]interface{}
+		Headers []map[string]any
+		Claims  map[string]any
 	}{
-		Headers: t.Headers,
+		Headers: headers,
 		Claims:  claims,
 	}, nil
 }
 
 // Bech32Decode decodes given bech32 encoded string.
-func Bech32Decode(in string) (interface{}, error) {
+func Bech32Decode(in string) (any, error) {
 	hrp, data, err := bech32.Decode(in)
 	if err != nil {
 		return nil, fmt.Errorf("unable to decode Bech32 encoding string: %w", err)

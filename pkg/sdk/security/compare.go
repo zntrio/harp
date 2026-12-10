@@ -11,7 +11,7 @@ import (
 
 // SecureCompare use constant time function to compare the two given array.
 func SecureCompare(given, actual []byte) bool {
-	if subtle.ConstantTimeEq(int32(len(given)), int32(len(actual))) == 1 {
+	if subtle.ConstantTimeEq(int32(len(given)), int32(len(actual))) == 1 { //nolint:gosec // conversion is bounded by construction
 		return subtle.ConstantTimeCompare(given, actual) == 1
 	}
 	// Securely compare actual to itself to keep constant time, but always return false
@@ -24,7 +24,7 @@ func SecureCompare(given, actual []byte) bool {
 
 // SecureCompareString use constant time function to compare the two given string.
 func SecureCompareString(given, actual string) bool {
-	if subtle.ConstantTimeEq(int32(len(given)), int32(len(actual))) == 1 {
+	if subtle.ConstantTimeEq(int32(len(given)), int32(len(actual))) == 1 { //nolint:gosec // conversion is bounded by construction
 		return subtle.ConstantTimeCompare([]byte(given), []byte(actual)) == 1
 	}
 	// Securely compare actual to itself to keep constant time, but always return false
