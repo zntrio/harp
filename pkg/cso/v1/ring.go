@@ -113,7 +113,7 @@ func csoPath(format string, count int, values ...string) (string, error) {
 	suffix := strings.Join(values[count-1:], "/")
 
 	// Prepare values
-	var items []interface{}
+	var items []any
 	for i := 0; i < count-1; i++ {
 		items = append(items, values[i])
 	}
