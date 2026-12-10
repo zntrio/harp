@@ -156,7 +156,7 @@ func (t *SealTask) Run(ctx context.Context) error {
 
 		// Display as json
 		if t.JSONOutput {
-			if err := json.NewEncoder(outputWriter).Encode(map[string]interface{}{
+			if err := json.NewEncoder(outputWriter).Encode(map[string]any{
 				"container_key": containerKey,
 			}); err != nil {
 				return fmt.Errorf("unable to display as json: %w", err)

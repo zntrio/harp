@@ -9,10 +9,10 @@ import (
 	"context"
 	"errors"
 	"io"
+	"strings"
 	"testing"
 
 	"github.com/awnumar/memguard"
-	fuzz "github.com/google/gofuzz"
 
 	sealv3 "zntr.io/harp/v2/pkg/container/seal/v3"
 	"zntr.io/harp/v2/pkg/sdk/cmdutil"
@@ -471,7 +471,7 @@ func TestSealTask_Run_V3(t *testing.T) {
 	}
 }
 
-func TestSealTask_Fuzz(t *testing.T) {
+func FuzzSealTask(f *testing.F) {
 	tsk := &SealTask{
 		ContainerReader:          cmdutil.FileReader("../../../test/fixtures/bundles/complete.bundle"),
 		SealedContainerWriter:    cmdutil.DiscardWriter(),
@@ -480,14 +480,12 @@ func TestSealTask_Fuzz(t *testing.T) {
 		DisableContainerIdentity: true,
 	}
 
-	// Making sure the function never panics
-	for i := 0; i < 50; i++ {
-		f := fuzz.New()
-
+	f.Add("v1.sk.qKXPnUP6-2Bb_4nYnmxOXyCdN4IV3AR5HooB33N3g2E")
+	f.Fuzz(func(t *testing.T, keys string) {
 		// Prepare arguments
-		f.Fuzz(&tsk.PeerPublicKeys)
+		tsk.PeerPublicKeys = strings.Split(keys, "\n")
 
 		// Execute
 		tsk.Run(context.Background())
-	}
+	})
 }

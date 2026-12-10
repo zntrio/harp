@@ -20,7 +20,7 @@ func TestPatchTask_Run(t *testing.T) {
 		PatchReader     tasks.ReaderProvider
 		ContainerReader tasks.ReaderProvider
 		OutputWriter    tasks.WriterProvider
-		Values          map[string]interface{}
+		Values          map[string]any
 	}
 	type args struct {
 		ctx context.Context

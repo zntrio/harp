@@ -42,12 +42,12 @@ func (t *GetTask) Run(ctx context.Context) error {
 
 	// Create cubbyhole service
 	sf, errFactory := vault.FromVaultClient(client)
-	if err != nil {
+	if errFactory != nil {
 		return fmt.Errorf("unable to initialize service factory: %w", errFactory)
 	}
 	s, errService := sf.Cubbyhole(t.BackendPrefix)
 	if errService != nil {
-		return fmt.Errorf("unable to initialize service factory: %w", errFactory)
+		return fmt.Errorf("unable to initialize cubbyhole service: %w", errService)
 	}
 
 	// Create output writer

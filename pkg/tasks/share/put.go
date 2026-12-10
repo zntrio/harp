@@ -57,12 +57,12 @@ func (t *PutTask) Run(ctx context.Context) error {
 
 	// Create cubbyhole service
 	sf, errFactory := vault.FromVaultClient(client)
-	if err != nil {
+	if errFactory != nil {
 		return fmt.Errorf("unable to initialize service factory: %w", errFactory)
 	}
 	s, errService := sf.Cubbyhole(t.BackendPrefix)
 	if errService != nil {
-		return fmt.Errorf("unable to initialize service factory: %w", errFactory)
+		return fmt.Errorf("unable to initialize cubbyhole service: %w", errService)
 	}
 
 	// Get output writer
@@ -79,7 +79,7 @@ func (t *PutTask) Run(ctx context.Context) error {
 
 	// Display as json
 	if t.JSONOutput {
-		if err := json.NewEncoder(outputWriter).Encode(map[string]interface{}{
+		if err := json.NewEncoder(outputWriter).Encode(map[string]any{
 			"token":      token,
 			"expires_in": t.TTL.Seconds(),
 		}); err != nil {

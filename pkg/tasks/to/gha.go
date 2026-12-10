@@ -14,6 +14,7 @@ import (
 	"os"
 
 	"github.com/google/go-github/v42/github"
+	bundlev1 "zntr.io/harp/v2/api/gen/go/harp/bundle/v1"
 	"zntr.io/harp/v2/pkg/bundle"
 	"zntr.io/harp/v2/pkg/tasks"
 
@@ -54,52 +55,10 @@ func (t *GithubActionTask) Run(ctx context.Context) error {
 		return fmt.Errorf("unable to retieve repository public key: %w", err)
 	}
 
-	// Requests to send to github
-	githubSecrets := []*github.EncryptedSecret{}
-
-	// Iterate over packages
-	for _, p := range b.Packages {
-		// Ignore nil secret chain
-		if p.Secrets == nil {
-			continue
-		}
-
-		// Get secrets
-		secretMap, err := bundle.AsSecretMap(p)
-		if err != nil {
-			return fmt.Errorf("unable to retrieve secrets from %q package: %w", p.Name, err)
-		}
-
-		// Filter secrets map using given filter glob.
-		filteredSecrets := secretMap.Glob(t.SecretFilter)
-
-		// Iterate over secrets
-		for secretKey, value := range filteredSecrets {
-			var secretBytes []byte
-
-			// Pack the secret value
-			switch v := value.(type) {
-			case string:
-				secretBytes = []byte(v)
-			case []byte:
-				secretBytes = v
-			default:
-				return fmt.Errorf("can't process secret type %T", value)
-			}
-
-			// The secret is encrypted with box.SealAnonymous using the repo's decoded public key.
-			encryptedBytes, err := box.SealAnonymous([]byte{}, secretBytes, boxKey, rand.Reader)
-			if err != nil {
-				return fmt.Errorf("unable to encrypt the secret payload: %w", err)
-			}
-
-			// Prepare the request
-			githubSecrets = append(githubSecrets, &github.EncryptedSecret{
-				Name:           secretKey,
-				KeyID:          keyID,
-				EncryptedValue: base64.StdEncoding.EncodeToString(encryptedBytes),
-			})
-		}
+	// Encrypt every secret with the repository public key
+	githubSecrets, err := t.encryptSecrets(b, keyID, boxKey)
+	if err != nil {
+		return err
 	}
 
 	// Publish all secrets
@@ -159,4 +118,63 @@ func (t *GithubActionTask) getRepositoryKey(ctx context.Context, client *github.
 
 	// No error
 	return pub.GetKeyID(), &boxKey, nil
+}
+
+// encryptSecrets packs and seals every package secret with the repository
+// public key, applying the task secret filter.
+func (t *GithubActionTask) encryptSecrets(b *bundlev1.Bundle, keyID string, boxKey *[32]byte) ([]*github.EncryptedSecret, error) {
+	// Requests to send to github
+	githubSecrets := []*github.EncryptedSecret{}
+
+	// Iterate over packages
+	for _, p := range b.Packages {
+		// Ignore nil secret chain
+		if p.Secrets == nil {
+			continue
+		}
+
+		// Get secrets
+		secretMap, err := bundle.AsSecretMap(p)
+		if err != nil {
+			return nil, fmt.Errorf("unable to retrieve secrets from %q package: %w", p.Name, err)
+		}
+
+		// Filter secrets map using given filter glob. An empty
+		// filter keeps every secret.
+		filteredSecrets := secretMap
+		if t.SecretFilter != "" {
+			filteredSecrets = secretMap.Glob(t.SecretFilter)
+		}
+
+		// Iterate over secrets
+		for secretKey, value := range filteredSecrets {
+			var secretBytes []byte
+
+			// Pack the secret value
+			switch v := value.(type) {
+			case string:
+				secretBytes = []byte(v)
+			case []byte:
+				secretBytes = v
+			default:
+				return nil, fmt.Errorf("can't process secret type %T", value)
+			}
+
+			// The secret is encrypted with box.SealAnonymous using the repo's decoded public key.
+			encryptedBytes, err := box.SealAnonymous([]byte{}, secretBytes, boxKey, rand.Reader)
+			if err != nil {
+				return nil, fmt.Errorf("unable to encrypt the secret payload: %w", err)
+			}
+
+			// Prepare the request
+			githubSecrets = append(githubSecrets, &github.EncryptedSecret{
+				Name:           secretKey,
+				KeyID:          keyID,
+				EncryptedValue: base64.StdEncoding.EncodeToString(encryptedBytes),
+			})
+		}
+	}
+
+	// No error
+	return githubSecrets, nil
 }
