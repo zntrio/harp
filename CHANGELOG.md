@@ -1,3 +1,83 @@
+## 2.3.0
+
+### 2026-12-10
+
+FEATURES:
+
+* container/seal:
+  * v3 sealing strategy: hybrid post-quantum sealing. [#591](https://github.com/zntrio/harp/pull/591)
+    * Key agreement and encryption via HPKE (RFC 9180) with ciphersuite
+      `HPKE-10-KE` (`MLKEM1024-P384` + `SHAKE256` + `AES-256-GCM`); the
+      payload key is wrapped per recipient through KEM encapsulation.
+    * Ephemeral `ML-DSA-65` (FIPS 204) signature over the protected hash of
+      the sealed headers and content; its public key is encrypted under the
+      payload key (container box).
+    * Pre-shared key bound into the HPKE info as a second knowledge factor.
+    * Deterministic key generation via PBKDF2-SHA512.
+
+* identity:
+  * v3 PQC identity carrying two key pairs: an HPKE hybrid sealing key and an
+    `ML-DSA-65` signing key, both serialised as RFC 9964 AKP JWKs. Signing,
+    verification, and recovery key support. [#591](https://github.com/zntrio/harp/pull/591)
+
+* cli:
+  * `container seal --seal-version 3` selects the post-quantum sealing
+    strategy. [#591](https://github.com/zntrio/harp/pull/591)
+  * `container identity --version 3` generates a PQC identity. [#591](https://github.com/zntrio/harp/pull/591)
+
+FIXES:
+
+* container/seal:
+  * v2 unseal enforces the container signature verification: the verifier
+    hashed the wrong byte sequence, applied an extra SHA-384 digest,
+    inverted the verify condition, and checked the ECDH key instead of the
+    signing key. Signatures are now serialised `r||s` at fixed width to keep
+    the fixed 48-byte split in sync. [#591](https://github.com/zntrio/harp/pull/591)
+
+* cmd:
+  * `container unseal` honors the `--out` flag instead of always writing the
+    unsealed content to stdout. [#591](https://github.com/zntrio/harp/pull/591)
+
+* identity/key:
+  * Restore the P-384 public key X/Y coordinates from the JWK before
+    `ecdsa.Sign`; the Go 1.27 FIPS ECDSA path dereferenced a private key
+    without them. [#591](https://github.com/zntrio/harp/pull/591)
+
+CHANGES:
+
+* sdk: API modernization across the security primitives, bundle logic,
+  container sealing and identity, template engine and values, Vault
+  integration, KV stores and CSO, task orchestration, and CLI commands.
+  [#591](https://github.com/zntrio/harp/pull/591)
+* bundle/ruleset: `cel`-based constraint engine. [#591](https://github.com/zntrio/harp/pull/591)
+* test: expanded test coverage and fuzz fixtures; Verifpal model of the v3
+  sealing protocol. [#591](https://github.com/zntrio/harp/pull/591)
+* go: module dependency updates.
+
+DIST:
+
+* go: Build with Golang 1.27.
+* build: mage build system, Docker, and Nix tooling reworked.
+* CI: GitHub Actions workflows updated.
+
+## 2.2.0
+
+### 2024-04-09
+
+BREAKING-CHANGES:
+
+* crypto: the deprecated `hpke` and `kem` packages have been removed.
+  [#479](https://github.com/zntrio/harp/pull/479)
+
+CHANGES:
+
+* security: replace deprecated libraries and freeze the vulnerable
+  `docker/runc` dependency. [#479](https://github.com/zntrio/harp/pull/479)
+
+DIST:
+
+* Dependency updates.
+
 ## 2.1.4
 
 ### 2022-08-11
