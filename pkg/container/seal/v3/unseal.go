@@ -65,10 +65,7 @@ func (a *adapter) unseal(container *containerv1.Container, identity, preSharedKe
 	info := sealInfo(preSharedKey)
 
 	// Precompute identifier
-	identifier, err := recipientIdentifier(priv.PublicKey().Bytes())
-	if err != nil {
-		return nil, fmt.Errorf("unable to derive key identifier: %w", err)
-	}
+	identifier := recipientIdentifier(priv.PublicKey().Bytes())
 
 	// Find the matching recipient
 	var matched *containerv1.Recipient

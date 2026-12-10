@@ -7,13 +7,13 @@ package v2
 
 import (
 	"crypto/ecdsa"
-	"crypto/elliptic"
 	"errors"
 	"fmt"
 	"io"
 
 	"github.com/awnumar/memguard"
 	containerv1 "zntr.io/harp/v2/api/gen/go/harp/container/v1"
+	"zntr.io/harp/v2/pkg/sdk/security/crypto"
 	"zntr.io/harp/v2/pkg/sdk/types"
 )
 
@@ -63,10 +63,16 @@ func (a *adapter) seal(rand io.Reader, container *containerv1.Container, preShar
 		return nil, fmt.Errorf("unable to generate ephemeral encryption keypair")
 	}
 
+	// Marshal the ephemeral encryption public key as a compressed point
+	encPub, err := crypto.CompressedPublicKey(&encPriv.PublicKey)
+	if err != nil {
+		return nil, fmt.Errorf("unable to marshal the ephemeral encryption public key: %w", err)
+	}
+
 	// Prepare sealed container
 	containerHeaders := &containerv1.Header{
 		ContentType:         containerSealedContentType,
-		EncryptionPublicKey: elliptic.MarshalCompressed(encPriv.Curve, encPriv.PublicKey.X, encPriv.PublicKey.Y),
+		EncryptionPublicKey: encPub,
 		ContainerBox:        encryptedPubSig,
 		Recipients:          []*containerv1.Recipient{},
 		SealVersion:         SealVersion,

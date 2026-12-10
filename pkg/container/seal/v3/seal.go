@@ -85,10 +85,7 @@ func (a *adapter) seal(rand io.Reader, container *containerv1.Container, preShar
 		}
 
 		// Calculate identifier
-		identifier, err := recipientIdentifier(peerPublicKey.Bytes())
-		if err != nil {
-			return nil, fmt.Errorf("unable to derive key identifier: %w", err)
-		}
+		identifier := recipientIdentifier(peerPublicKey.Bytes())
 
 		// Append to container
 		containerHeaders.Recipients = append(containerHeaders.Recipients, &containerv1.Recipient{

@@ -18,6 +18,7 @@ import (
 	"math/big"
 	"strings"
 
+	"zntr.io/harp/v2/pkg/sdk/security/crypto"
 	"zntr.io/harp/v2/pkg/sdk/security/crypto/extra25519"
 )
 
@@ -34,7 +35,7 @@ const (
 
 type Key struct {
 	version  uint32
-	key      interface{}
+	key      any
 	identity bool
 	public   bool
 }
@@ -67,21 +68,16 @@ func FromString(input string) (*Key, error) {
 		if err != nil {
 			return nil, fmt.Errorf("unable to decode public key: %w", err)
 		}
-		x, y := elliptic.UnmarshalCompressed(elliptic.P384(), pkRaw)
-		if x == nil || y == nil {
+		// Rebuild the public key from the compressed point
+		pk, err := crypto.PublicKeyFromCompressed(elliptic.P384(), pkRaw)
+		if err != nil {
 			return nil, errors.New("unable to unmarshal the public key")
 		}
-
-		// Rebuild the public key
-		var pk ecdsa.PublicKey
-		pk.Curve = elliptic.P384()
-		pk.X = x
-		pk.Y = y
 
 		// Return wrapped key
 		return &Key{
 			version:  2,
-			key:      &pk,
+			key:      pk,
 			identity: true,
 			public:   true,
 		}, nil
@@ -170,7 +166,11 @@ func (k *Key) String() string {
 	var payload []byte
 	switch keyRaw := k.key.(type) {
 	case *ecdsa.PublicKey:
-		payload = elliptic.MarshalCompressed(keyRaw.Curve, keyRaw.X, keyRaw.Y)
+		compressed, err := crypto.CompressedPublicKey(keyRaw)
+		if err != nil {
+			return ""
+		}
+		payload = compressed
 	case ed25519.PublicKey:
 		payload = keyRaw
 	case hpke.PublicKey:
@@ -188,7 +188,11 @@ func (k *Key) SealingKey() string {
 	var payload []byte
 	switch keyRaw := k.key.(type) {
 	case *ecdsa.PublicKey:
-		payload = elliptic.MarshalCompressed(keyRaw.Curve, keyRaw.X, keyRaw.Y)
+		compressed, err := crypto.CompressedPublicKey(keyRaw)
+		if err != nil {
+			return ""
+		}
+		payload = compressed
 	case ed25519.PublicKey:
 		// Convert Ed25519 to X25519
 		var pkRaw [32]byte

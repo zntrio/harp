@@ -79,7 +79,7 @@ func (a *adapter) GenerateKey(fopts ...seal.GenerateOption) (publicKey, privateK
 		}
 	}
 
-	// Encode keys: the private key serialises to the 32-byte seed on all
+	// Encode keys: the private key serializes to the 32-byte seed on all
 	// derivation paths (GenerateKey, NewPrivateKey, DeriveKeyPair).
 	seed, err := priv.Bytes()
 	if err != nil {

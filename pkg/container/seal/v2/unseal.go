@@ -17,6 +17,7 @@ import (
 	"github.com/awnumar/memguard"
 	"google.golang.org/protobuf/proto"
 	containerv1 "zntr.io/harp/v2/api/gen/go/harp/container/v1"
+	"zntr.io/harp/v2/pkg/sdk/security/crypto"
 	"zntr.io/harp/v2/pkg/sdk/types"
 )
 
@@ -54,10 +55,8 @@ func (a *adapter) unseal(container *containerv1.Container, identity, preSharedKe
 	}
 
 	// Decode public key
-	var publicKey ecdsa.PublicKey
-	publicKey.Curve = elliptic.P384()
-	publicKey.X, publicKey.Y = elliptic.UnmarshalCompressed(elliptic.P384(), container.Headers.EncryptionPublicKey)
-	if publicKey.X == nil {
+	publicKey, err := crypto.PublicKeyFromCompressed(elliptic.P384(), container.Headers.EncryptionPublicKey)
+	if err != nil {
 		return nil, errors.New("invalid container signing public key")
 	}
 
@@ -69,9 +68,10 @@ func (a *adapter) unseal(container *containerv1.Container, identity, preSharedKe
 	if len(privRaw) != privateKeySize {
 		return nil, fmt.Errorf("invalid identity private key length")
 	}
-	var pk ecdsa.PrivateKey
-	pk.PublicKey.Curve = elliptic.P384()
-	pk.D = big.NewInt(0).SetBytes(privRaw)
+	pk, err := ecdsa.ParseRawPrivateKey(elliptic.P384(), privRaw)
+	if err != nil {
+		return nil, fmt.Errorf("invalid identity private key: %w", err)
+	}
 
 	// Compute preshared key
 	var psk *[preSharedKeySize]byte
@@ -80,7 +80,7 @@ func (a *adapter) unseal(container *containerv1.Container, identity, preSharedKe
 	}
 
 	// Precompute identifier
-	derivedKey, err := deriveSharedKeyFromRecipient(&publicKey, &pk, psk)
+	derivedKey, err := deriveSharedKeyFromRecipient(publicKey, pk, psk)
 	if err != nil {
 		return nil, fmt.Errorf("unable to execute key agreement: %w", err)
 	}
@@ -127,9 +127,8 @@ func (a *adapter) unseal(container *containerv1.Container, identity, preSharedKe
 	protectedHash := computeProtectedHash(headerHash, content)
 
 	// Rebuild the signing public key from the container box
-	signPub := ecdsa.PublicKey{Curve: elliptic.P384()}
-	signPub.X, signPub.Y = elliptic.UnmarshalCompressed(elliptic.P384(), containerSignKeyRaw)
-	if signPub.X == nil {
+	signPub, err := crypto.PublicKeyFromCompressed(elliptic.P384(), containerSignKeyRaw)
+	if err != nil {
 		return nil, errors.New("invalid signature key")
 	}
 
@@ -138,7 +137,7 @@ func (a *adapter) unseal(container *containerv1.Container, identity, preSharedKe
 		s = big.NewInt(0).SetBytes(detachedSig[48:])
 	)
 	// Validate signature
-	if !ecdsa.Verify(&signPub, protectedHash, r, s) {
+	if !ecdsa.Verify(signPub, protectedHash, r, s) {
 		return nil, fmt.Errorf("unable to verify protected content")
 	}
 

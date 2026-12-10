@@ -32,7 +32,7 @@ func sealInfo(psk *memguard.LockedBuffer) []byte {
 }
 
 // encrypt seals plaintext under the payload key with AES-256-GCM,
-// serialising nonce || ciphertext || tag.
+// serializing nonce || ciphertext || tag.
 func encrypt(rand io.Reader, plaintext []byte, key *[payloadKeySize]byte) ([]byte, error) {
 	// Check cleartext message size.
 	if len(plaintext) > messageLimit {
@@ -95,12 +95,12 @@ func decrypt(ciphertext []byte, key *[payloadKeySize]byte) ([]byte, error) {
 
 // recipientIdentifier derives the recipient identifier from the recipient
 // sealing public key.
-func recipientIdentifier(pubKey []byte) ([]byte, error) {
+func recipientIdentifier(pubKey []byte) []byte {
 	mac := hmac.New(sha512.New, []byte(identifierDomain))
 	mac.Write(pubKey)
 
 	id := mac.Sum(nil)
-	return id[:identifierSize], nil
+	return id[:identifierSize]
 }
 
 // computeHeaderHash hashes the serialized container headers.

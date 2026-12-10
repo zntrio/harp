@@ -18,6 +18,7 @@ import (
 
 	"github.com/awnumar/memguard"
 	"zntr.io/harp/v2/pkg/container/seal"
+	"zntr.io/harp/v2/pkg/sdk/security/crypto"
 	"zntr.io/harp/v2/pkg/sdk/security/crypto/deterministicecdsa"
 
 	"golang.org/x/crypto/pbkdf2"
@@ -71,9 +72,21 @@ func (a *adapter) GenerateKey(fopts ...seal.GenerateOption) (publicKey, privateK
 		return "", "", fmt.Errorf("unable to generate container key: %w", errGen)
 	}
 
+	// Marshal the public key as a compressed point
+	pub, err := crypto.CompressedPublicKey(&priv.PublicKey)
+	if err != nil {
+		return "", "", fmt.Errorf("unable to marshal the container public key: %w", err)
+	}
+
+	// Encode the private scalar
+	d, err := priv.Bytes()
+	if err != nil {
+		return "", "", fmt.Errorf("unable to encode the container private key: %w", err)
+	}
+
 	// Encode keys
-	encodedPub := append([]byte(PublicKeyPrefix), base64.RawURLEncoding.EncodeToString(elliptic.MarshalCompressed(priv.Curve, priv.PublicKey.X, priv.PublicKey.Y))...)
-	encodedPriv := append([]byte(PrivateKeyPrefix), base64.RawURLEncoding.EncodeToString(priv.D.Bytes())...)
+	encodedPub := append([]byte(PublicKeyPrefix), base64.RawURLEncoding.EncodeToString(pub)...)
+	encodedPriv := append([]byte(PrivateKeyPrefix), base64.RawURLEncoding.EncodeToString(d)...)
 
 	// No error
 	return string(encodedPub), string(encodedPriv), nil
@@ -104,21 +117,14 @@ func (a *adapter) publicKeys(keys ...string) ([]*ecdsa.PublicKey, error) {
 			return nil, fmt.Errorf("invalid public key length for key %q", key)
 		}
 
-		// Decode the compressed point
-		x, y := elliptic.UnmarshalCompressed(elliptic.P384(), keyRaw)
-		if x == nil {
+		// Reassemble the public key from the compressed point
+		pub, err := crypto.PublicKeyFromCompressed(elliptic.P384(), keyRaw)
+		if err != nil {
 			return nil, fmt.Errorf("invalid public key %q", key)
 		}
 
-		// Reassemble the public key
-		pub := ecdsa.PublicKey{
-			Curve: elliptic.P384(),
-			X:     x,
-			Y:     y,
-		}
-
 		// Append it to sealing keys
-		res = append(res, &pub)
+		res = append(res, pub)
 	}
 
 	// No error

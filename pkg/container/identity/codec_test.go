@@ -159,3 +159,12 @@ func TestCodec_FromReader(t *testing.T) {
 		assert.NotNil(t, id)
 	})
 }
+
+func FuzzFromReader(f *testing.F) {
+	// Making sure FromReader never panics
+	f.Add(publicOnly)
+	f.Fuzz(func(t *testing.T, in []byte) {
+		// Execute
+		FromReader(bytes.NewReader(in))
+	})
+}

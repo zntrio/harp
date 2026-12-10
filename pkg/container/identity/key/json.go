@@ -15,12 +15,11 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"math/big"
 
 	"zntr.io/harp/v2/pkg/sdk/security/crypto/extra25519"
 )
 
-// PQCJWK is one nested key pair inside a v3 identity blob, serialised as an
+// PQCJWK is one nested key pair inside a v3 identity blob, serialized as an
 // RFC 9964 "AKP" JWK. Alg is the ciphersuite id: "HPKE-10-KE" for the sealing
 // pair, "ML-DSA-65" for the signing pair. Pub/Priv are base64url (no padding).
 type PQCJWK struct {
@@ -88,23 +87,15 @@ func (k *JSONWebKey) Sign(message []byte) (string, error) {
 			return "", errors.New("invalid private key size")
 		}
 
-		// Rebuild the private key
-		var sk ecdsa.PrivateKey
-		sk.Curve = elliptic.P384()
-		sk.D = new(big.Int).SetBytes(d)
-
-		// Go 1.27's ecdsa.Sign routes through the FIPS path, which dereferences
-		// the public key. Restore X/Y from the JWK (present in every generated
-		// P-384 key) to avoid a nil-dereference panic.
-		if x, err := base64.RawURLEncoding.DecodeString(k.X); err == nil {
-			sk.PublicKey.X = new(big.Int).SetBytes(x)
-		}
-		if y, err := base64.RawURLEncoding.DecodeString(k.Y); err == nil {
-			sk.PublicKey.Y = new(big.Int).SetBytes(y)
+		// Rebuild the private key: the raw format is the fixed-length
+		// big-endian scalar, and parsing derives the public key.
+		sk, err := ecdsa.ParseRawPrivateKey(elliptic.P384(), d)
+		if err != nil {
+			return "", fmt.Errorf("unable to rebuild the private key: %w", err)
 		}
 
 		digest := sha512.Sum384(message)
-		r, s, err := ecdsa.Sign(rand.Reader, &sk, digest[:])
+		r, s, err := ecdsa.Sign(rand.Reader, sk, digest[:])
 		if err != nil {
 			return "", fmt.Errorf("unable to sign the identity: %w", err)
 		}

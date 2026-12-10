@@ -10,7 +10,6 @@ import (
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/ecdsa"
-	"crypto/elliptic"
 	"crypto/hmac"
 	cryptorand "crypto/rand"
 	"crypto/sha512"
@@ -23,6 +22,7 @@ import (
 	"google.golang.org/protobuf/proto"
 	containerv1 "zntr.io/harp/v2/api/gen/go/harp/container/v1"
 	"zntr.io/harp/v2/pkg/sdk/security"
+	"zntr.io/harp/v2/pkg/sdk/security/crypto"
 
 	"golang.org/x/crypto/hkdf"
 )
@@ -77,7 +77,10 @@ func prepareSignature(rand io.Reader, encryptionKey *[32]byte) (*ecdsa.PrivateKe
 	}
 
 	// Compress public key point
-	sigPub := elliptic.MarshalCompressed(sigPriv.Curve, sigPriv.PublicKey.X, sigPriv.PublicKey.Y)
+	sigPub, err := crypto.CompressedPublicKey(&sigPriv.PublicKey)
+	if err != nil {
+		return nil, nil, fmt.Errorf("unable to compress the signing public key: %w", err)
+	}
 
 	// Encrypt public signing key
 	encryptedPubSig, err := encrypt(rand, sigPub, encryptionKey)
@@ -299,15 +302,26 @@ func packRecipient(rand io.Reader, payloadKey *[32]byte, ephPrivKey *ecdsa.Priva
 
 func deriveSharedKeyFromRecipient(publicKey *ecdsa.PublicKey, privateKey *ecdsa.PrivateKey, preSharedKey *[preSharedKeySize]byte) (*[32]byte, error) {
 	// Compute Z - ECDH(localPrivate, remotePublic)
-	Z, _ := privateKey.Curve.ScalarMult(publicKey.X, publicKey.Y, privateKey.D.Bytes())
+	localECDH, err := privateKey.ECDH()
+	if err != nil {
+		return nil, fmt.Errorf("unable to convert the private key for the key agreement: %w", err)
+	}
+	remoteECDH, err := publicKey.ECDH()
+	if err != nil {
+		return nil, fmt.Errorf("unable to convert the public key for the key agreement: %w", err)
+	}
+	ecdhSecret, err := localECDH.ECDH(remoteECDH)
+	if err != nil {
+		return nil, fmt.Errorf("unable to execute the key agreement: %w", err)
+	}
 
 	// Prepare info: ( AlgorithmID || PartyInfo || KeyLength )
-	fixedInfo := []byte{}
-	fixedInfo = append(fixedInfo, lengthPrefixedArray([]byte("A256CTR"))...)
+	fixedInfo := lengthPrefixedArray([]byte("A256CTR"))
 	fixedInfo = append(fixedInfo, uint32ToBytes(encryptionKeySize)...)
 
-	// HKDF-HMAC-SHA512
-	kdf := hkdf.New(sha512.New, Z.Bytes(), nil, fixedInfo)
+	// HKDF-HMAC-SHA512, fed with the x-coordinate of Z stripped of its leading
+	// zero bytes, as historically encoded by big.Int.Bytes
+	kdf := hkdf.New(sha512.New, bytes.TrimLeft(ecdhSecret, "\x00"), nil, fixedInfo)
 
 	var sharedSecret [encryptionKeySize]byte
 	if _, err := io.ReadFull(kdf, sharedSecret[:]); err != nil {
@@ -351,8 +365,8 @@ func lengthPrefixedArray(value []byte) []byte {
 	if len(value) == 0 {
 		return []byte{}
 	}
-	result := make([]byte, 4)
-	binary.BigEndian.PutUint32(result, uint32(len(value)))
+	result := make([]byte, 4, 4+len(value))
+	binary.BigEndian.PutUint32(result, uint32(len(value))) //nolint:gosec // conversion is bounded by construction
 
 	//nolint:makezero // expected behavior
 	return append(result, value...)

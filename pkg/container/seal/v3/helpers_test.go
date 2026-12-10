@@ -64,18 +64,15 @@ func Test_recipientIdentifier(t *testing.T) {
 	pks2, err := a.publicKeys(pub2)
 	require.NoError(t, err)
 
-	id1, err := recipientIdentifier(pks1[0].Bytes())
-	require.NoError(t, err)
+	id1 := recipientIdentifier(pks1[0].Bytes())
 	assert.Len(t, id1, identifierSize)
 
 	// Deterministic
-	id1Again, err := recipientIdentifier(pks1[0].Bytes())
-	require.NoError(t, err)
+	id1Again := recipientIdentifier(pks1[0].Bytes())
 	assert.Equal(t, id1, id1Again)
 
 	// Different keys, different identifiers
-	id2, err := recipientIdentifier(pks2[0].Bytes())
-	require.NoError(t, err)
+	id2 := recipientIdentifier(pks2[0].Bytes())
 	assert.NotEqual(t, id1, id2)
 }
 

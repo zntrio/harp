@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"io"
 
+	"zntr.io/harp/v2/pkg/sdk/security/crypto"
 	"zntr.io/harp/v2/pkg/sdk/security/crypto/deterministicecdsa"
 
 	"golang.org/x/crypto/nacl/box"
@@ -59,15 +60,29 @@ func P384(random io.Reader) (*JSONWebKey, string, error) {
 	}
 
 	// Marshall as compressed point
-	pub := elliptic.MarshalCompressed(priv.Curve, priv.PublicKey.X, priv.PublicKey.Y)
+	pub, err := crypto.CompressedPublicKey(&priv.PublicKey)
+	if err != nil {
+		return nil, "", fmt.Errorf("unable to marshal the identity public key: %w", err)
+	}
+
+	// Extract the uncompressed coordinates and the private scalar
+	uncompressed, err := priv.PublicKey.Bytes()
+	if err != nil {
+		return nil, "", fmt.Errorf("unable to marshal the identity public key: %w", err)
+	}
+	d, err := priv.Bytes()
+	if err != nil {
+		return nil, "", fmt.Errorf("unable to marshal the identity private key: %w", err)
+	}
+	element := (len(uncompressed) - 1) / 2
 
 	// Wrap as JWK
 	return &JSONWebKey{
 		Kty: "EC",
 		Crv: "P-384",
-		X:   base64.RawURLEncoding.EncodeToString(priv.PublicKey.X.Bytes()),
-		Y:   base64.RawURLEncoding.EncodeToString(priv.PublicKey.Y.Bytes()),
-		D:   base64.RawURLEncoding.EncodeToString(priv.D.Bytes()),
+		X:   base64.RawURLEncoding.EncodeToString(uncompressed[1 : 1+element]),
+		Y:   base64.RawURLEncoding.EncodeToString(uncompressed[1+element:]),
+		D:   base64.RawURLEncoding.EncodeToString(d),
 	}, fmt.Sprintf("v2.ipk.%s", base64.RawURLEncoding.EncodeToString(pub)), err
 }
 

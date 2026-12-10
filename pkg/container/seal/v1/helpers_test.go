@@ -12,7 +12,6 @@ import (
 	"github.com/awnumar/memguard"
 	"github.com/stretchr/testify/assert"
 	"golang.org/x/crypto/nacl/box"
-
 	containerv1 "zntr.io/harp/v2/api/gen/go/harp/container/v1"
 )
 
@@ -356,4 +355,74 @@ func Test_tryRecipientKeys_WithPSK(t *testing.T) {
 	}, &psk)
 	assert.NoError(t, err)
 	assert.Equal(t, payloadKey[:], decodedPayloadKey)
+}
+
+type failReader struct{}
+
+func (failReader) Read([]byte) (int, error) { return 0, bytes.ErrTooLarge }
+
+func Test_pskStretch_InvalidKey(t *testing.T) {
+	// blake2b rejects keys longer than 64 bytes.
+	badKey := make([]byte, 65)
+	_, err := pskStretch(badKey, []byte("salt"))
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "unable to prepare preshared key")
+}
+
+func Test_computeHeaderHash_Nil(t *testing.T) {
+	_, err := computeHeaderHash(nil)
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "nil headers")
+}
+
+func Test_packRecipient_NilArgs(t *testing.T) {
+	rand := bytes.NewReader(make([]byte, 64))
+
+	t.Run("nil payload key", func(t *testing.T) {
+		_, err := packRecipient(rand, nil, &[32]byte{}, &[32]byte{}, nil)
+		assert.Error(t, err)
+		assert.Contains(t, err.Error(), "nil payload key")
+	})
+
+	t.Run("nil private key", func(t *testing.T) {
+		_, err := packRecipient(rand, &[32]byte{}, nil, &[32]byte{}, nil)
+		assert.Error(t, err)
+		assert.Contains(t, err.Error(), "nil private key")
+	})
+	t.Run("nil public key", func(t *testing.T) {
+		_, err := packRecipient(rand, &[32]byte{}, &[32]byte{}, nil, nil)
+		assert.Error(t, err)
+		assert.Contains(t, err.Error(), "nil public key")
+	})
+}
+
+func Test_packRecipient_RandError(t *testing.T) {
+	pk, sk, err := box.GenerateKey(bytes.NewReader(bytes.Repeat([]byte{0x01}, 64)))
+	assert.NoError(t, err)
+
+	_, err = packRecipient(failReader{}, &[32]byte{}, sk, pk, nil)
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "unable to generate recipient nonce")
+}
+
+func Test_tryRecipientKeys_NoRecipient(t *testing.T) {
+	derivedKey := &[32]byte{}
+	_, err := tryRecipientKeys(derivedKey, []*containerv1.Recipient{}, nil)
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "no recipient found")
+}
+
+func Test_tryRecipientKeys_InvalidKey(t *testing.T) {
+	derivedKey := &[32]byte{}
+	identifier, err := keyIdentifierFromDerivedKey(derivedKey, nil)
+	assert.NoError(t, err)
+
+	// A recipient whose identifier matches but whose key material is garbage.
+	r := &containerv1.Recipient{
+		Identifier: identifier,
+		Key:        make([]byte, 48),
+	}
+	_, err = tryRecipientKeys(derivedKey, []*containerv1.Recipient{r}, nil)
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "invalid recipient encryption key")
 }
