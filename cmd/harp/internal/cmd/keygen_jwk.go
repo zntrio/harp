@@ -6,7 +6,7 @@
 package cmd
 
 import (
-	"github.com/go-jose/go-jose/v3"
+	"github.com/lestrrat-go/jwx/v4/jwa"
 	"github.com/spf13/cobra"
 	"go.uber.org/zap"
 	"zntr.io/harp/v2/pkg/sdk/cmdutil"
@@ -49,7 +49,7 @@ var keygenKeypairCmd = func() *cobra.Command {
 	}
 
 	// Add parameters
-	cmd.Flags().StringVar(&params.signatureAlgorithm, "algorithm", string(jose.EdDSA), "Key type to generate")
+	cmd.Flags().StringVar(&params.signatureAlgorithm, "algorithm", jwa.EdDSAEd25519().String(), "Key type to generate")
 	cmd.Flags().IntVar(&params.keyBits, "bits", 0, "Key size (in bits)")
 	cmd.Flags().StringVar(&params.keyID, "key-id", "", "Key identifier")
 

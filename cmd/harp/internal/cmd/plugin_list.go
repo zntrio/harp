@@ -90,8 +90,7 @@ func (o *pluginListOptions) Run(cmd *cobra.Command) error {
 		// Crawl each directory to identify readable ones
 		files, err := os.ReadDir(dir)
 		if err != nil {
-			var pathErr *os.PathError
-			if errors.As(err, &pathErr) {
+			if pathErr, ok := errors.AsType[*os.PathError](err); ok {
 				fmt.Fprintf(os.Stderr, "Unable read directory %q from your PATH: %v. Skipping...\n", dir, pathErr)
 				continue
 			}
