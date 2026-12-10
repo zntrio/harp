@@ -49,7 +49,7 @@ tasks:
     generates:
       - dist/{{.ARTIFACT}}-darwin-arm64-$RELEASE.tar.gz
     preconditions:
-      - test -f bin/{{.ARTIFACT}}-darwin-amd64
+      - test -f bin/{{.ARTIFACT}}-darwin-arm64
     method: checksum
 
   release-linux-amd64:

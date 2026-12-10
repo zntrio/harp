@@ -12,7 +12,11 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"runtime"
+	"strconv"
+	"strings"
 
 	"github.com/common-nighthawk/go-figure"
 	"github.com/fatih/color"
@@ -69,7 +73,11 @@ type API mg.Namespace
 // Generate protobuf objects from proto definitions.
 func (API) Generate() error {
 	color.Blue("### Regenerate API")
-	if err := sh.RunV("task", "-d", "api"); err != nil {
+	cmd := exec.Command("buf", "generate")
+	cmd.Dir = filepath.Join("api", "proto")
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+	if err := cmd.Run(); err != nil {
 		return err
 	}
 
@@ -138,6 +146,41 @@ func (Test) CLI() {
 			return golang.UnitTest("zntr.io/harp/v2/test/cmd")()
 		},
 	)
+}
+
+// Coverage runs the unit tests with coverage instrumentation, prints the
+// per-function report and enforces a minimum coverage threshold.
+func (Test) Coverage() error {
+	const threshold = 85.0
+
+	profile := filepath.Join("test-results", "coverage.out")
+	if err := sh.Run("mkdir", "-p", "test-results"); err != nil {
+		return err
+	}
+	if err := sh.RunV("go", "test", "-short", "-coverprofile="+profile, "zntr.io/harp/v2/pkg/..."); err != nil {
+		return err
+	}
+	report, err := sh.Output("go", "tool", "cover", "-func="+profile)
+	if err != nil {
+		return err
+	}
+	fmt.Print(report)
+
+	lines := strings.Split(strings.TrimSpace(report), "\n")
+	fields := strings.Fields(lines[len(lines)-1]) // "total: ... (statements) NN.N%"
+	if len(fields) == 0 {
+		return fmt.Errorf("unable to parse coverage total from %q", lines[len(lines)-1])
+	}
+	pctStr := strings.TrimSuffix(fields[len(fields)-1], "%")
+	pct, err := strconv.ParseFloat(pctStr, 64)
+	if err != nil {
+		return fmt.Errorf("unable to parse coverage percentage %q: %w", pctStr, err)
+	}
+	color.Cyan("## Coverage: %.1f%% (threshold %.1f%%)", pct, threshold)
+	if pct < threshold {
+		return fmt.Errorf("coverage %.1f%% is below the required %.1f%%", pct, threshold)
+	}
+	return nil
 }
 
 // Compile harp code to create an executable.

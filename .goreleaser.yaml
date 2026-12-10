@@ -1,3 +1,5 @@
+version: 2
+
 project_name: harp
 
 before:
@@ -23,7 +25,7 @@ builds:
       - '-X zntr.io/harp/v2/build/version.Name=harp'
       - '-X zntr.io/harp/v2/build/version.AppName=zntr.io/harp/cmd/harp'
       - '-X zntr.io/harp/v2/build/version.Version={{.Version}}'
-      - '-X zntr.io/harp/v2/build/version.Commit={{.CommitDate}}'
+      - '-X zntr.io/harp/v2/build/version.Commit={{.Commit}}'
       - '-X zntr.io/harp/v2/build/version.Branch={{.Branch}}'
       - '-X zntr.io/harp/v2/build/version.BuildDate={{.Date}}'
       - '-X zntr.io/harp/v2/build/version.BuildTags=defaults'
@@ -45,11 +47,11 @@ builds:
     no_unique_dist_dir: true
 
 archives:
-  - format: binary
+  - formats: [binary]
     name_template: '{{ .Binary }}'
 
 snapshot:
-  name_template: "{{.Tag}}-next"
+  version_template: "{{.Tag}}-next"
 
 checksum:
   name_template: 'checksums.txt'
@@ -58,4 +60,4 @@ release:
   disable: true
 
 changelog:
-  skip: true
+  disable: true

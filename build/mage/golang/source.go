@@ -8,10 +8,10 @@ package golang
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"os"
+	"os/exec"
 	"strings"
-
-	exec "golang.org/x/sys/execabs"
 )
 
 // PathSeparatorString models the os.PathSeparator as a string.
@@ -51,7 +51,7 @@ func CollectGoFiles() error {
 	var testOut bytes.Buffer
 
 	//nolint:gosec // controlled input
-	cmdSource := exec.Command(
+	cmdSource := exec.CommandContext(context.Background(),
 		"go",
 		"list",
 		"-f",
@@ -75,7 +75,7 @@ func CollectGoFiles() error {
 	}
 
 	//nolint:gosec // controlled input
-	cmdTest := exec.Command(
+	cmdTest := exec.CommandContext(context.Background(),
 		"go",
 		"list",
 		"-f",

@@ -152,7 +152,7 @@ func HomebrewFormula(cmd *artifact.Command) func() error {
 	}
 	return func() error {
 		// Compile template
-		formulaTpl, err := template.New("Formula").Funcs(map[string]interface{}{
+		formulaTpl, err := template.New("Formula").Funcs(map[string]any{
 			"sha256file": sha256sum,
 		}).Parse(formulaTemplate)
 		if err != nil {

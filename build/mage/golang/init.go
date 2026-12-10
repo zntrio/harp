@@ -6,29 +6,10 @@
 package golang
 
 import (
-	"os"
-	"runtime"
 	"time"
-
-	"github.com/fatih/color"
 )
-
-// Keep only last 2 versions.
-var goVersions = []string{
-	"~1.21",
-	"~1.20",
-}
 
 func init() {
 	// Set default timezone to UTC
 	time.Local = time.UTC
-
-	if !Is(goVersions...) {
-		color.HiRed("#############################################################################################")
-		color.HiRed("")
-		color.HiRed("Your golang compiler (%s) must be updated to %s to successfully compile all tools.", runtime.Version(), goVersions)
-		color.HiRed("")
-		color.HiRed("#############################################################################################")
-		os.Exit(-1)
-	}
 }

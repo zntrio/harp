@@ -7,8 +7,10 @@ package docker
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"os"
+	"os/exec"
 	"strings"
 	"text/template"
 	"time"
@@ -18,8 +20,6 @@ import (
 	"github.com/magefile/mage/sh"
 	"zntr.io/harp/v2/build/artifact"
 	"zntr.io/harp/v2/build/mage/git"
-
-	exec "golang.org/x/sys/execabs"
 )
 
 var dockerReleaseTemplate = strings.TrimSpace(`
@@ -129,7 +129,7 @@ func Release(cmd *artifact.Command) func() error {
 			return fmt.Errorf("invalid semver syntax for release: %w", err)
 		}
 
-		buf, err := merge(dockerReleaseTemplate, map[string]interface{}{
+		buf, err := merge(dockerReleaseTemplate, map[string]any{
 			"Name":          "Harp CLI Artifacts",
 			"ToolImageName": toolImageName,
 			"BuildDate":     time.Now().Format(time.RFC3339),
@@ -149,7 +149,7 @@ func Release(cmd *artifact.Command) func() error {
 
 		// Prepare command
 		//nolint:gosec // Expected behavior
-		c := exec.Command("docker", "build",
+		c := exec.CommandContext(context.Background(), "docker", "build",
 			"-t", fmt.Sprintf("elastic/%s:artifacts-%s", cmd.Kebab(), relVer.String()),
 			"-f", "-",
 			".",
@@ -180,7 +180,7 @@ func Release(cmd *artifact.Command) func() error {
 
 // -----------------------------------------------------------------------------
 
-func merge(t string, m interface{}) (*bytes.Buffer, error) {
+func merge(t string, m any) (*bytes.Buffer, error) {
 	// Compile template
 	dockerFileTmpl, err := template.New("Dockerfile").Parse(t)
 	if err != nil {

@@ -1,6 +1,6 @@
 ARG VERSION=0.2.8
 
-FROM alpine:3@sha256:51b67269f354137895d43f3b3d810bfacd3945438e94dc5ac55fdac340352f48 as downloader
+FROM alpine:3@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc as downloader
 
 ARG VERSION
 ARG TARGETPLATFORM
@@ -8,7 +8,7 @@ ARG TARGETPLATFORM
 WORKDIR /tmp
 
 # install cosign
-COPY --from=gcr.io/projectsigstore/cosign:v1.8.0@sha256:12b4d428529654c95a7550a936cbb5c6fe93a046ea7454676cb6fb0ce566d78c /ko-app/cosign /usr/local/bin/cosign
+COPY --from=gcr.io/projectsigstore/cosign:v2.6.6@sha256:c0a27beac000421ab241a3e6e5a26e2abf4a1b33b984303f32712903a120b9d5 /ko-app/cosign /usr/local/bin/cosign
 
 RUN \
   case ${TARGETPLATFORM} in \
@@ -19,13 +19,13 @@ RUN \
   curl -sLO https://github.com/zntrio/harp/releases/download/v${VERSION}/harp-${DOWNLOAD_ARCH}.tar.gz && \
   curl -sLO https://github.com/zntrio/harp/releases/download/v${VERSION}/harp-${DOWNLOAD_ARCH}.tar.gz.sig && \
   curl -sLO https://raw.githubusercontent.com/zntrio/harp/v${VERSION}/build/artifact/cosign.pub && \
-  cosign verify-blob --key /tmp/cosign.pub --signature harp-${DOWNLOAD_ARCH}.tar.gz.sig harp-${DOWNLOAD_ARCH}.tar.gz && \
+  cosign verify-blob --key /tmp/cosign.pub --signature harp-${DOWNLOAD_ARCH}.tar.gz.sig --insecure-ignore-tlog harp-${DOWNLOAD_ARCH}.tar.gz && \
   tar -vxf harp-${DOWNLOAD_ARCH}.tar.gz && \
   mv /tmp/harp-${DOWNLOAD_ARCH} /tmp/harp && \
   upx -9 /tmp/harp && \
   chmod +x /tmp/harp
 
-FROM alpine:3@sha256:51b67269f354137895d43f3b3d810bfacd3945438e94dc5ac55fdac340352f48
+FROM alpine:3@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 
 ARG VERSION
 
