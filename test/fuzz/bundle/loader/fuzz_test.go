@@ -4,7 +4,6 @@
 // SPDX-License-Identifier: Apache-2.0 AND MIT
 
 //go:build go1.18
-// +build go1.18
 
 package loader_test
 

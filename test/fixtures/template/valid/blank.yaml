@@ -1,0 +1,8 @@
+apiVersion: harp.zntr.io/v2
+kind: BundleTemplate
+meta:
+  name: "empty-template"
+  owner: cloud-security@elastic.co
+  description: "Empty template test case"
+spec:
+  namespaces: {}
