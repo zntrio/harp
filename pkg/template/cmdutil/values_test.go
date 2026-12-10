@@ -7,30 +7,29 @@ package cmdutil
 
 import (
 	"reflect"
+	"strings"
 	"testing"
-
-	fuzz "github.com/google/gofuzz"
 )
 
 func TestMergeValues(t *testing.T) {
-	nestedMap := map[string]interface{}{
+	nestedMap := map[string]any{
 		"foo": "bar",
 		"baz": map[string]string{
 			"cool": "stuff",
 		},
 	}
-	anotherNestedMap := map[string]interface{}{
+	anotherNestedMap := map[string]any{
 		"foo": "bar",
 		"baz": map[string]string{
 			"cool":    "things",
 			"awesome": "stuff",
 		},
 	}
-	flatMap := map[string]interface{}{
+	flatMap := map[string]any{
 		"foo": "bar",
 		"baz": "stuff",
 	}
-	anotherFlatMap := map[string]interface{}{
+	anotherFlatMap := map[string]any{
 		"testing": "fun",
 	}
 
@@ -53,7 +52,7 @@ func TestMergeValues(t *testing.T) {
 	}
 
 	testMap = mergeMaps(anotherFlatMap, anotherNestedMap)
-	expectedMap := map[string]interface{}{
+	expectedMap := map[string]any{
 		"testing": "fun",
 		"foo":     "bar",
 		"baz": map[string]string{
@@ -67,22 +66,19 @@ func TestMergeValues(t *testing.T) {
 	}
 }
 
-func Test_MergeValues_Fuzz(t *testing.T) {
+func Fuzz_MergeValues(f *testing.F) {
 	// Making sure the function never panics
-	for i := 0; i < 50; i++ {
-		f := fuzz.New()
-
+	f.Add("foo=bar", "foo=bar", "foo: bar", "values.yaml")
+	f.Fuzz(func(t *testing.T, fileValues, stringValues, values, valueFiles string) {
 		// Prepare arguments
-		var (
-			opts ValueOptions
-		)
-
-		f.Fuzz(&opts.FileValues)
-		f.Fuzz(&opts.StringValues)
-		f.Fuzz(&opts.ValueFiles)
-		f.Fuzz(&opts.Values)
+		opts := ValueOptions{
+			FileValues:   strings.Split(fileValues, "\n"),
+			StringValues: strings.Split(stringValues, "\n"),
+			Values:       strings.Split(values, "\n"),
+			ValueFiles:   strings.Split(valueFiles, "\n"),
+		}
 
 		// Execute
 		opts.MergeValues()
-	}
+	})
 }

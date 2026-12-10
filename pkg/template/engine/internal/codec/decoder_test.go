@@ -8,8 +8,6 @@ package codec
 import (
 	"reflect"
 	"testing"
-
-	fuzz "github.com/google/gofuzz"
 )
 
 func TestFromYAML(t *testing.T) {
@@ -19,28 +17,28 @@ func TestFromYAML(t *testing.T) {
 	tests := []struct {
 		name string
 		args args
-		want map[string]interface{}
+		want map[string]any
 	}{
 		{
 			name: "empty",
 			args: args{
 				str: "",
 			},
-			want: map[string]interface{}{},
+			want: map[string]any{},
 		},
 		{
 			name: "with error",
 			args: args{
 				str: ";",
 			},
-			want: map[string]interface{}{"Error": "error unmarshaling JSON: while decoding JSON: json: cannot unmarshal string into Go value of type map[string]interface {}"},
+			want: map[string]any{"Error": "error unmarshaling JSON: while decoding JSON: json: cannot unmarshal string into Go value of type map[string]interface {}"},
 		},
 		{
 			name: "valid",
 			args: args{
 				str: "key: value",
 			},
-			want: map[string]interface{}{"key": "value"},
+			want: map[string]any{"key": "value"},
 		},
 	}
 	for _, tt := range tests {
@@ -59,28 +57,28 @@ func TestFromYAMLArray(t *testing.T) {
 	tests := []struct {
 		name string
 		args args
-		want []interface{}
+		want []any
 	}{
 		{
 			name: "empty",
 			args: args{
 				str: "",
 			},
-			want: []interface{}{},
+			want: []any{},
 		},
 		{
 			name: "with error",
 			args: args{
 				str: ";",
 			},
-			want: []interface{}{"error unmarshaling JSON: while decoding JSON: json: cannot unmarshal string into Go value of type []interface {}"},
+			want: []any{"error unmarshaling JSON: while decoding JSON: json: cannot unmarshal string into Go value of type []interface {}"},
 		},
 		{
 			name: "valid",
 			args: args{
 				str: "['1','2']",
 			},
-			want: []interface{}{"1", "2"},
+			want: []any{"1", "2"},
 		},
 	}
 	for _, tt := range tests {
@@ -99,28 +97,28 @@ func TestFromJSON(t *testing.T) {
 	tests := []struct {
 		name string
 		args args
-		want map[string]interface{}
+		want map[string]any
 	}{
 		{
 			name: "empty",
 			args: args{
 				str: "",
 			},
-			want: map[string]interface{}{"Error": "unexpected end of JSON input"},
+			want: map[string]any{"Error": "unexpected end of JSON input"},
 		},
 		{
 			name: "with error",
 			args: args{
 				str: ";",
 			},
-			want: map[string]interface{}{"Error": "invalid character ';' looking for beginning of value"},
+			want: map[string]any{"Error": "invalid character ';' looking for beginning of value"},
 		},
 		{
 			name: "valid",
 			args: args{
 				str: `{"key": "value"}`,
 			},
-			want: map[string]interface{}{"key": "value"},
+			want: map[string]any{"key": "value"},
 		},
 	}
 	for _, tt := range tests {
@@ -139,28 +137,28 @@ func TestFromJSONArray(t *testing.T) {
 	tests := []struct {
 		name string
 		args args
-		want []interface{}
+		want []any
 	}{
 		{
 			name: "empty",
 			args: args{
 				str: "",
 			},
-			want: []interface{}{"unexpected end of JSON input"},
+			want: []any{"unexpected end of JSON input"},
 		},
 		{
 			name: "with error",
 			args: args{
 				str: ";",
 			},
-			want: []interface{}{"invalid character ';' looking for beginning of value"},
+			want: []any{"invalid character ';' looking for beginning of value"},
 		},
 		{
 			name: "valid",
 			args: args{
 				str: `["1","2"]`,
 			},
-			want: []interface{}{"1", "2"},
+			want: []any{"1", "2"},
 		},
 	}
 	for _, tt := range tests {
@@ -174,66 +172,38 @@ func TestFromJSONArray(t *testing.T) {
 
 // -----------------------------------------------------------------------------
 
-func TestFromYAML_Fuzz(t *testing.T) {
+func FuzzFromYAML(f *testing.F) {
 	// Making sure that it never panics
-	for i := 0; i < 50; i++ {
-		f := fuzz.New()
-
-		// Prepare arguments
-		var input string
-
-		// Fuzz input
-		f.Fuzz(&input)
-
+	f.Add("key: value")
+	f.Fuzz(func(t *testing.T, in string) {
 		// Execute
-		FromYAML(input)
-	}
+		FromYAML(in)
+	})
 }
 
-func TestFromYAMLArray_Fuzz(t *testing.T) {
+func FuzzFromYAMLArray(f *testing.F) {
 	// Making sure that it never panics
-	for i := 0; i < 50; i++ {
-		f := fuzz.New()
-
-		// Prepare arguments
-		var input string
-
-		// Fuzz input
-		f.Fuzz(&input)
-
+	f.Add("['1','2']")
+	f.Fuzz(func(t *testing.T, in string) {
 		// Execute
-		FromYAMLArray(input)
-	}
+		FromYAMLArray(in)
+	})
 }
 
-func TestFromJSON_Fuzz(t *testing.T) {
+func FuzzFromJSON(f *testing.F) {
 	// Making sure that it never panics
-	for i := 0; i < 50; i++ {
-		f := fuzz.New()
-
-		// Prepare arguments
-		var input string
-
-		// Fuzz input
-		f.Fuzz(&input)
-
+	f.Add(`{"key": "value"}`)
+	f.Fuzz(func(t *testing.T, in string) {
 		// Execute
-		FromJSON(input)
-	}
+		FromJSON(in)
+	})
 }
 
-func TestFromJSONArray_Fuzz(t *testing.T) {
+func FuzzFromJSONArray(f *testing.F) {
 	// Making sure that it never panics
-	for i := 0; i < 50; i++ {
-		f := fuzz.New()
-
-		// Prepare arguments
-		var input string
-
-		// Fuzz input
-		f.Fuzz(&input)
-
+	f.Add(`["1","2"]`)
+	f.Fuzz(func(t *testing.T, in string) {
 		// Execute
-		FromJSONArray(input)
-	}
+		FromJSONArray(in)
+	})
 }

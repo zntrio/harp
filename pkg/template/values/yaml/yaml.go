@@ -15,7 +15,7 @@ import (
 type Parser struct{}
 
 // Unmarshal unmarshals YAML files.
-func (p *Parser) Unmarshal(body []byte, v interface{}) error {
+func (p *Parser) Unmarshal(body []byte, v any) error {
 	if err := yaml.Unmarshal(body, v); err != nil {
 		return fmt.Errorf("unmarshal yaml: %w", err)
 	}

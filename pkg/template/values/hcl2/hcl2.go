@@ -17,12 +17,11 @@ import (
 type Parser struct{}
 
 // Unmarshal HCL2.0 scripts.
-func (h *Parser) Unmarshal(p []byte, v interface{}) error {
+func (h *Parser) Unmarshal(p []byte, v any) error {
 	file, diags := hclsyntax.ParseConfig(p, "", hcl.Pos{Byte: 0, Line: 1, Column: 1})
 
 	if diags.HasErrors() {
-		var details []error
-		details = append(details, diags.Errs()...)
+		details := diags.Errs()
 		return fmt.Errorf("parse hcl2 config: \n %s", details)
 	}
 

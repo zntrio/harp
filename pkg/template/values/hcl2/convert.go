@@ -19,7 +19,7 @@ import (
 // This file is attributed to https://github.com/tmccombs/hcl2json.
 // convertBlock() is manipulated for combining the both blocks and labels for one given resource.
 
-type jsonObj map[string]interface{}
+type jsonObj map[string]any
 
 // Convert an hcl File to a json serializable object
 // This assumes that the body is a hclsyntax.Body.
@@ -83,10 +83,10 @@ func (c *converter) convertBlock(block *hclsyntax.Block, out jsonObj) error {
 	}
 
 	if current, exists := out[key]; exists {
-		if list, ok := current.([]interface{}); ok {
+		if list, ok := current.([]any); ok {
 			out[key] = append(list, value)
 		} else {
-			out[key] = []interface{}{current, value}
+			out[key] = []any{current, value}
 		}
 	} else {
 		out[key] = value
@@ -95,7 +95,7 @@ func (c *converter) convertBlock(block *hclsyntax.Block, out jsonObj) error {
 	return nil
 }
 
-func (c *converter) convertExpression(expr hclsyntax.Expression) (interface{}, error) {
+func (c *converter) convertExpression(expr hclsyntax.Expression) (any, error) {
 	// assume it is hcl syntax (because, um, it is)
 	switch value := expr.(type) {
 	case *hclsyntax.LiteralValueExpr:
@@ -105,7 +105,7 @@ func (c *converter) convertExpression(expr hclsyntax.Expression) (interface{}, e
 	case *hclsyntax.TemplateWrapExpr:
 		return c.convertExpression(value.Wrapped)
 	case *hclsyntax.TupleConsExpr:
-		var list []interface{}
+		var list []any
 		for _, ex := range value.Exprs {
 			elem, err := c.convertExpression(ex)
 			if err != nil {
