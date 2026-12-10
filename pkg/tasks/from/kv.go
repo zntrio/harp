@@ -59,7 +59,7 @@ func (t *ExtractKVTask) Run(ctx context.Context) error {
 			}
 
 			// Try to extract value as a json map
-			var secretData map[string]interface{}
+			var secretData map[string]any
 			errJSON := json.Unmarshal(item.Value, &secretData)
 			if errJSON != nil {
 				log.For(ctx).Debug("data could not be decoded as json", zap.Error(errJSON))
@@ -121,7 +121,7 @@ func (t *ExtractKVTask) Run(ctx context.Context) error {
 }
 
 // -----------------------------------------------------------------------------.
-func (t *ExtractKVTask) packSecret(key string, value interface{}) (*bundlev1.KV, error) {
+func (t *ExtractKVTask) packSecret(key string, value any) (*bundlev1.KV, error) {
 	// Pack secret value
 	payload, err := secret.Pack(value)
 	if err != nil {

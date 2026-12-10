@@ -42,7 +42,7 @@ func polymod(values []byte) uint32 {
 		top := chk >> 25
 		chk = (chk & 0x1ffffff) << 5
 		chk ^= uint32(v)
-		for i := 0; i < 5; i++ {
+		for i := range 5 {
 			bit := top >> i & 1
 			if bit == 1 {
 				chk ^= generator[i]
@@ -54,7 +54,7 @@ func polymod(values []byte) uint32 {
 
 func hrpExpand(hrp string) []byte {
 	h := []byte(strings.ToLower(hrp))
-	ret := []byte{}
+	ret := make([]byte, 0, len(h)+1+len(h))
 	for _, c := range h {
 		ret = append(ret, c>>5)
 	}
@@ -76,7 +76,7 @@ func createChecksum(hrp string, data []byte) []byte {
 	ret := make([]byte, 6)
 	for p := range ret {
 		shift := 5 * (5 - p)
-		ret[p] = byte(mod>>shift) & 31
+		ret[p] = byte(mod>>shift) & 31 //nolint:gosec // conversion is bounded by construction
 	}
 	return ret
 }
@@ -94,17 +94,17 @@ func convertBits(data []byte, frombits, tobits byte, pad bool) ([]byte, error) {
 		bits += frombits
 		for bits >= tobits {
 			bits -= tobits
-			ret = append(ret, byte(acc>>bits)&maxv)
+			ret = append(ret, byte(acc>>bits)&maxv) //nolint:gosec // conversion is bounded by construction
 		}
 	}
 	switch {
 	case pad:
 		if bits > 0 {
-			ret = append(ret, byte(acc<<(tobits-bits))&maxv)
+			ret = append(ret, byte(acc<<(tobits-bits))&maxv) //nolint:gosec // conversion is bounded by construction
 		}
 	case bits >= frombits:
 		return nil, fmt.Errorf("illegal zero padding")
-	case byte(acc<<(tobits-bits))&maxv != 0:
+	case byte(acc<<(tobits-bits))&maxv != 0: //nolint:gosec // conversion is bounded by construction
 		return nil, fmt.Errorf("non-zero padding")
 	}
 
@@ -173,7 +173,7 @@ func Decode(s string) (hrp string, data []byte, err error) {
 		if d == -1 {
 			return "", nil, fmt.Errorf("invalid character data part: s[%d]=%v", p, c)
 		}
-		data = append(data, byte(d))
+		data = append(data, byte(d)) //nolint:gosec // conversion is bounded by construction
 	}
 	if !verifyChecksum(hrp, data) {
 		return "", nil, fmt.Errorf("invalid checksum")

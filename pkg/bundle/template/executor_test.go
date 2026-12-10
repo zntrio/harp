@@ -9,7 +9,7 @@ import (
 	"reflect"
 	"testing"
 
-	fuzz "github.com/google/gofuzz"
+	"google.golang.org/protobuf/proto"
 
 	bundlev1 "zntr.io/harp/v2/api/gen/go/harp/bundle/v1"
 	"zntr.io/harp/v2/pkg/bundle/template/visitor/secretbuilder"
@@ -144,21 +144,41 @@ func TestChecksum(t *testing.T) {
 	}
 }
 
-func TestExecute_Fuzz(t *testing.T) {
-	// Making sure the descrption never panics
-	for i := 0; i < 50; i++ {
-		f := fuzz.New()
+func FuzzExecute(f *testing.F) {
+	// Making sure Execute never panics
+	seed, err := proto.Marshal(&bundlev1.Namespaces{
+		Infrastructure: []*bundlev1.InfrastructureNS{
+			{
+				Provider: "aws",
+				Regions: []*bundlev1.InfrastructureRegionNS{
+					{
+						Name: "eu-central-1",
+					},
+				},
+			},
+		},
+	})
+	if err != nil {
+		panic(err)
+	}
+
+	f.Add(seed)
+	f.Fuzz(func(t *testing.T, nsB []byte) {
+		var ns bundlev1.Namespaces
 
 		// Prepare arguments
+		if err := proto.Unmarshal(nsB, &ns); err != nil {
+			return
+		}
+
 		spec := &bundlev1.Template{
 			ApiVersion: "harp.zntr.io/v2",
 			Kind:       "BundleTemplate",
 			Meta:       &bundlev1.TemplateMeta{},
-			Spec:       &bundlev1.TemplateSpec{},
+			Spec: &bundlev1.TemplateSpec{
+				Namespaces: &ns,
+			},
 		}
-
-		// Fuzz input
-		f.Fuzz(&spec.Spec.Namespaces)
 
 		// Initialize a bundle creator
 		var b *bundlev1.Bundle
@@ -166,5 +186,5 @@ func TestExecute_Fuzz(t *testing.T) {
 
 		// Execute
 		Execute(spec, v)
-	}
+	})
 }

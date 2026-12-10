@@ -8,10 +8,13 @@ package key
 import (
 	"crypto/ed25519"
 	"crypto/elliptic"
+	"crypto/hpke"
+	"crypto/mldsa"
 	"encoding/base64"
 	"fmt"
 	"io"
 
+	"zntr.io/harp/v2/pkg/sdk/security/crypto"
 	"zntr.io/harp/v2/pkg/sdk/security/crypto/deterministicecdsa"
 
 	"golang.org/x/crypto/nacl/box"
@@ -57,14 +60,69 @@ func P384(random io.Reader) (*JSONWebKey, string, error) {
 	}
 
 	// Marshall as compressed point
-	pub := elliptic.MarshalCompressed(priv.Curve, priv.PublicKey.X, priv.PublicKey.Y)
+	pub, err := crypto.CompressedPublicKey(&priv.PublicKey)
+	if err != nil {
+		return nil, "", fmt.Errorf("unable to marshal the identity public key: %w", err)
+	}
+
+	// Extract the uncompressed coordinates and the private scalar
+	uncompressed, err := priv.PublicKey.Bytes()
+	if err != nil {
+		return nil, "", fmt.Errorf("unable to marshal the identity public key: %w", err)
+	}
+	d, err := priv.Bytes()
+	if err != nil {
+		return nil, "", fmt.Errorf("unable to marshal the identity private key: %w", err)
+	}
+	element := (len(uncompressed) - 1) / 2
 
 	// Wrap as JWK
 	return &JSONWebKey{
 		Kty: "EC",
 		Crv: "P-384",
-		X:   base64.RawURLEncoding.EncodeToString(priv.PublicKey.X.Bytes()),
-		Y:   base64.RawURLEncoding.EncodeToString(priv.PublicKey.Y.Bytes()),
-		D:   base64.RawURLEncoding.EncodeToString(priv.D.Bytes()),
+		X:   base64.RawURLEncoding.EncodeToString(uncompressed[1 : 1+element]),
+		Y:   base64.RawURLEncoding.EncodeToString(uncompressed[1+element:]),
+		D:   base64.RawURLEncoding.EncodeToString(d),
 	}, fmt.Sprintf("v2.ipk.%s", base64.RawURLEncoding.EncodeToString(pub)), err
+}
+
+func PQC(random io.Reader) (*JSONWebKey, string, error) {
+	// Generate the HPKE hybrid sealing keypair from the random source
+	hpkeSeed := make([]byte, hpkePrivateKeySize)
+	if _, err := io.ReadFull(random, hpkeSeed); err != nil {
+		return nil, "", fmt.Errorf("unable to generate sealing keypair: %w", err)
+	}
+	hpkePriv, err := hpke.MLKEM1024P384().NewPrivateKey(hpkeSeed)
+	if err != nil {
+		return nil, "", fmt.Errorf("unable to generate sealing keypair: %w", err)
+	}
+	hpkePub := hpkePriv.PublicKey().Bytes()
+
+	// Generate the ML-DSA-65 signing keypair from the random source
+	mlSeed := make([]byte, mldsa.PrivateKeySize)
+	if _, err := io.ReadFull(random, mlSeed); err != nil {
+		return nil, "", fmt.Errorf("unable to generate signing keypair: %w", err)
+	}
+	mlPriv, err := mldsa.NewPrivateKey(mldsa.MLDSA65(), mlSeed)
+	if err != nil {
+		return nil, "", fmt.Errorf("unable to generate signing keypair: %w", err)
+	}
+	mlPub := mlPriv.PublicKey().Bytes()
+
+	// Wrap as JWK: both sub-pairs are RFC 9964 AKP JWKs
+	return &JSONWebKey{
+		Kty: "PQC",
+		Sealing: &PQCJWK{
+			Kty:  "AKP",
+			Alg:  "HPKE-10-KE",
+			Pub:  base64.RawURLEncoding.EncodeToString(hpkePub),
+			Priv: base64.RawURLEncoding.EncodeToString(hpkeSeed),
+		},
+		Signing: &PQCJWK{
+			Kty:  "AKP",
+			Alg:  "ML-DSA-65",
+			Pub:  base64.RawURLEncoding.EncodeToString(mlPub),
+			Priv: base64.RawURLEncoding.EncodeToString(mlSeed),
+		},
+	}, fmt.Sprintf("v3.ipk.%s", base64.RawURLEncoding.EncodeToString(hpkePub)), nil
 }

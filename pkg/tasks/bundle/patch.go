@@ -21,7 +21,7 @@ type PatchTask struct {
 	PatchReader     tasks.ReaderProvider
 	ContainerReader tasks.ReaderProvider
 	OutputWriter    tasks.WriterProvider
-	Values          map[string]interface{}
+	Values          map[string]any
 	Options         []patch.OptionFunc
 }
 

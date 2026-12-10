@@ -9,13 +9,12 @@ import (
 	"reflect"
 	"strings"
 
+	"cel.dev/cel-go/cel"
+	"cel.dev/cel-go/common/types"
+	"cel.dev/cel-go/common/types/ref"
 	"github.com/gobwas/glob"
-	"github.com/google/cel-go/cel"
-	"github.com/google/cel-go/common/types"
-	"github.com/google/cel-go/common/types/ref"
 	bundlev1 "zntr.io/harp/v2/api/gen/go/harp/bundle/v1"
 	csov1 "zntr.io/harp/v2/pkg/cso/v1"
-	htypes "zntr.io/harp/v2/pkg/sdk/types"
 )
 
 // Packages exported package operations.
@@ -105,7 +104,7 @@ func (packageLib) ProgramOptions() []cel.ProgramOption {
 // -----------------------------------------------------------------------------
 
 func celPackageMatchLabel(lhs, rhs ref.Val) ref.Val {
-	x, _ := lhs.ConvertToNative(reflect.TypeOf(&bundlev1.Package{}))
+	x, _ := lhs.ConvertToNative(reflect.TypeFor[*bundlev1.Package]())
 	p, ok := x.(*bundlev1.Package)
 	if !ok {
 		return types.Bool(false)
@@ -137,7 +136,7 @@ func celPackageMatchLabelValue(values ...ref.Val) ref.Val {
 	}
 
 	lhs := values[0]
-	x, _ := lhs.ConvertToNative(reflect.TypeOf(&bundlev1.Package{}))
+	x, _ := lhs.ConvertToNative(reflect.TypeFor[*bundlev1.Package]())
 	p, ok := x.(*bundlev1.Package)
 	if !ok {
 		return types.Bool(false)
@@ -176,7 +175,7 @@ func celPackageMatchLabelValue(values ...ref.Val) ref.Val {
 }
 
 func celPackageMatchAnnotation(lhs, rhs ref.Val) ref.Val {
-	x, _ := lhs.ConvertToNative(reflect.TypeOf(&bundlev1.Package{}))
+	x, _ := lhs.ConvertToNative(reflect.TypeFor[*bundlev1.Package]())
 	p, ok := x.(*bundlev1.Package)
 	if !ok {
 		return types.Bool(false)
@@ -208,7 +207,7 @@ func celPackageMatchAnnotationValue(values ...ref.Val) ref.Val {
 	}
 
 	lhs := values[0]
-	x, _ := lhs.ConvertToNative(reflect.TypeOf(&bundlev1.Package{}))
+	x, _ := lhs.ConvertToNative(reflect.TypeFor[*bundlev1.Package]())
 	p, ok := x.(*bundlev1.Package)
 	if !ok {
 		return types.Bool(false)
@@ -247,7 +246,7 @@ func celPackageMatchAnnotationValue(values ...ref.Val) ref.Val {
 }
 
 func celPackageMatchPath(lhs, rhs ref.Val) ref.Val {
-	x, _ := lhs.ConvertToNative(reflect.TypeOf(&bundlev1.Package{}))
+	x, _ := lhs.ConvertToNative(reflect.TypeFor[*bundlev1.Package]())
 	p, ok := x.(*bundlev1.Package)
 	if !ok {
 		return types.Bool(false)
@@ -267,7 +266,7 @@ func celPackageMatchPath(lhs, rhs ref.Val) ref.Val {
 }
 
 func celPackageMatchSecret(lhs, rhs ref.Val) ref.Val {
-	x, _ := lhs.ConvertToNative(reflect.TypeOf(&bundlev1.Package{}))
+	x, _ := lhs.ConvertToNative(reflect.TypeFor[*bundlev1.Package]())
 	p, ok := x.(*bundlev1.Package)
 	if !ok {
 		return types.Bool(false)
@@ -301,7 +300,7 @@ func celPackageMatchSecret(lhs, rhs ref.Val) ref.Val {
 }
 
 func celPackageHasSecret(lhs, rhs ref.Val) ref.Val {
-	x, _ := lhs.ConvertToNative(reflect.TypeOf(&bundlev1.Package{}))
+	x, _ := lhs.ConvertToNative(reflect.TypeFor[*bundlev1.Package]())
 	p, ok := x.(*bundlev1.Package)
 	if !ok {
 		return types.Bool(false)
@@ -333,7 +332,7 @@ func celPackageHasSecret(lhs, rhs ref.Val) ref.Val {
 }
 
 func celPackageWithoutSecret(value ref.Val) ref.Val {
-	x, _ := value.ConvertToNative(reflect.TypeOf(&bundlev1.Package{}))
+	x, _ := value.ConvertToNative(reflect.TypeFor[*bundlev1.Package]())
 	p, ok := x.(*bundlev1.Package)
 	if !ok {
 		return types.Bool(false)
@@ -348,13 +347,13 @@ func celPackageWithoutSecret(value ref.Val) ref.Val {
 }
 
 func celPackageHasAllSecrets(lhs, rhs ref.Val) ref.Val {
-	x, _ := lhs.ConvertToNative(reflect.TypeOf(&bundlev1.Package{}))
+	x, _ := lhs.ConvertToNative(reflect.TypeFor[*bundlev1.Package]())
 	p, ok := x.(*bundlev1.Package)
 	if !ok {
 		return types.Bool(false)
 	}
 
-	secretsTyped, _ := rhs.ConvertToNative(reflect.TypeOf([]string{}))
+	secretsTyped, _ := rhs.ConvertToNative(reflect.TypeFor[[]string]())
 	secretNames, ok := secretsTyped.([]string)
 	if !ok {
 		return types.Bool(false)
@@ -365,13 +364,8 @@ func celPackageHasAllSecrets(lhs, rhs ref.Val) ref.Val {
 		return types.Bool(false)
 	}
 
-	sa := htypes.StringArray(secretNames)
-
 	secretMap := map[string]*bundlev1.KV{}
 	for _, k := range p.Secrets.Data {
-		if !sa.Contains(k.Key) {
-			return types.Bool(false)
-		}
 		secretMap[k.Key] = k
 	}
 
@@ -386,7 +380,7 @@ func celPackageHasAllSecrets(lhs, rhs ref.Val) ref.Val {
 }
 
 func celPackageIsCSOCompliant(lhs ref.Val) ref.Val {
-	x, _ := lhs.ConvertToNative(reflect.TypeOf(&bundlev1.Package{}))
+	x, _ := lhs.ConvertToNative(reflect.TypeFor[*bundlev1.Package]())
 	p, ok := x.(*bundlev1.Package)
 	if !ok {
 		return types.Bool(false)
@@ -401,7 +395,7 @@ func celPackageIsCSOCompliant(lhs ref.Val) ref.Val {
 
 func celPackageGetSecret(reg types.Adapter) func(lhs, rhs ref.Val) ref.Val {
 	return func(lhs, rhs ref.Val) ref.Val {
-		x, _ := lhs.ConvertToNative(reflect.TypeOf(&bundlev1.Package{}))
+		x, _ := lhs.ConvertToNative(reflect.TypeFor[*bundlev1.Package]())
 		p, ok := x.(*bundlev1.Package)
 		if !ok {
 			return types.Bool(false)

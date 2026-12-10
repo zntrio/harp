@@ -59,6 +59,7 @@ func Dump(srcFs fs.FS, outPath string) error {
 		// Open input file
 		srcFile, err := srcFs.Open(path)
 		if err != nil {
+			_ = targetFile.Close()
 			return fmt.Errorf("unable to open source file: %w", err)
 		}
 
@@ -67,11 +68,20 @@ func Dump(srcFs fs.FS, outPath string) error {
 		// Open the target file
 		if _, err := io.Copy(targetFile, srcFile); err != nil {
 			if !errors.Is(err, io.EOF) {
+				_ = srcFile.Close()
+				_ = targetFile.Close()
 				return fmt.Errorf("unable to copy content from %q to %q: %w", path, targetPath, err)
 			}
 		}
 
-		// Close the file
-		return srcFile.Close()
+		// Close the files
+		if err := srcFile.Close(); err != nil {
+			_ = targetFile.Close()
+			return fmt.Errorf("unable to close source file %q: %w", path, err)
+		}
+		if err := targetFile.Close(); err != nil {
+			return fmt.Errorf("unable to close target file %q: %w", cleanTargetPath, err)
+		}
+		return nil
 	})
 }

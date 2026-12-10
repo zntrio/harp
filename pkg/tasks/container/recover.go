@@ -70,7 +70,7 @@ func (t *RecoverTask) Run(ctx context.Context) error {
 
 	// Display as json
 	if t.JSONOutput {
-		if errJSON := json.NewEncoder(outputWriter).Encode(map[string]interface{}{
+		if errJSON := json.NewEncoder(outputWriter).Encode(map[string]any{
 			"container_key": recoveryPrivateKey,
 		}); errJSON != nil {
 			return fmt.Errorf("unable to display as json: %w", errJSON)

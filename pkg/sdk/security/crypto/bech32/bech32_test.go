@@ -97,3 +97,12 @@ func TestBech32(t *testing.T) {
 		}
 	}
 }
+
+func FuzzDecode(f *testing.F) {
+	// Making sure Decode never panics
+	f.Add("A12UEL5L")
+	f.Fuzz(func(t *testing.T, s string) {
+		// Execute
+		bech32.Decode(s)
+	})
+}

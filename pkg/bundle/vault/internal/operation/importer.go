@@ -78,7 +78,6 @@ func (op *importer) Run(ctx context.Context) error {
 		// Listen for message
 		for secretPackage := range packageChan {
 			// Assign local reference
-			secretPackage := secretPackage
 
 			if err := gWriterCtx.Err(); err != nil {
 				// Stop processing
@@ -106,11 +105,11 @@ func (op *importer) Run(ctx context.Context) error {
 					return nil
 				}
 
-				data := map[string]interface{}{}
+				data := map[string]any{}
 				// Wrap secret k/v as a map
 				for _, s := range secretPackage.Secrets.Data {
 					// Unpack secret to original value
-					var value interface{}
+					var value any
 					if err := secret.Unpack(s.Value, &value); err != nil {
 						return fmt.Errorf("unable to unpack secret value for path %q with key %q: %w", secretPackage.Name, s.Key, err)
 					}
@@ -120,7 +119,7 @@ func (op *importer) Run(ctx context.Context) error {
 				}
 
 				// Export metadata
-				metadata := map[string]interface{}{}
+				metadata := map[string]any{}
 				if op.withMetadata {
 					// Has annotations
 					if len(secretPackage.Annotations) > 0 {
@@ -144,7 +143,7 @@ func (op *importer) Run(ctx context.Context) error {
 				}
 
 				// Extract root backend path
-				rootPath := strings.Split(vpath.SanitizePath(secretPath), "/")[0]
+				rootPath, _, _ := strings.Cut(vpath.SanitizePath(secretPath), "/")
 
 				// Check backend initialization
 				if _, ok := op.backends[rootPath]; !ok {

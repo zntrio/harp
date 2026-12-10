@@ -6,16 +6,16 @@
 package docker
 
 import (
+	"context"
 	"fmt"
 	"os"
+	"os/exec"
 	"strings"
 	"time"
 
 	"github.com/magefile/mage/mg"
 	"github.com/magefile/mage/sh"
 	"zntr.io/harp/v2/build/mage/git"
-
-	exec "golang.org/x/sys/execabs"
 )
 
 var dockerToolTemplate = strings.TrimSpace(`
@@ -142,7 +142,7 @@ func Tools() error {
 		fipsMode = os.Getenv("FIPS_MODE")
 	}
 
-	buf, err := merge(dockerToolTemplate, map[string]interface{}{
+	buf, err := merge(dockerToolTemplate, map[string]any{
 		"BuildDate":     time.Now().Format(time.RFC3339),
 		"Version":       git.Tag,
 		"VcsRef":        git.Revision,
@@ -166,7 +166,7 @@ func Tools() error {
 	}
 
 	// Prepare command
-	c := exec.Command("docker", "build",
+	c := exec.CommandContext(context.Background(), "docker", "build", //nolint:gosec // exec.Command does not invoke a shell; image name is operator-provided build config
 		"-t", dockerImageName,
 		"-f", "-",
 		".",

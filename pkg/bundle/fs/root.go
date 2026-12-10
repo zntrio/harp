@@ -4,7 +4,6 @@
 // SPDX-License-Identifier: Apache-2.0 AND MIT
 
 //go:build go1.16
-// +build go1.16
 
 package fs
 
@@ -43,7 +42,7 @@ func FromBundle(b *bundlev1.Bundle) (BundleFS, error) {
 	// Prepare vfs root
 	bfs := &bundleFs{
 		root: &directory{
-			children: map[string]interface{}{},
+			children: map[string]any{},
 		},
 	}
 
@@ -195,7 +194,7 @@ func (bfs *bundleFs) WriteFile(name string, data []byte, perm os.FileMode) error
 			it = &directory{
 				name:     dirName,
 				perm:     directoryAccess,
-				children: map[string]interface{}{},
+				children: map[string]any{},
 			}
 
 			currentDirectory.Lock()

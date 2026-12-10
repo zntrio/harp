@@ -17,7 +17,7 @@ func Test_matchRego_IsSatisfiedBy(t *testing.T) {
 		policy string
 	}
 	type args struct {
-		object interface{}
+		object any
 	}
 	tests := []struct {
 		name    string

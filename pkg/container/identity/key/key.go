@@ -9,6 +9,8 @@ import (
 	"crypto/ecdsa"
 	"crypto/ed25519"
 	"crypto/elliptic"
+	"crypto/hpke"
+	"crypto/mldsa"
 	"crypto/sha512"
 	"encoding/base64"
 	"errors"
@@ -16,19 +18,24 @@ import (
 	"math/big"
 	"strings"
 
+	"zntr.io/harp/v2/pkg/sdk/security/crypto"
 	"zntr.io/harp/v2/pkg/sdk/security/crypto/extra25519"
 )
 
 const (
 	V1IdentityPublicKeyPrefix = "v1.ipk."
 	V2IdentityPublicKeyPrefix = "v2.ipk."
+	V3IdentityPublicKeyPrefix = "v3.ipk."
+	V3SigningPublicKeyPrefix  = "v3.spk."
+	hpkePublicKeySize         = 1665 // ML-KEM-1024 ek (1568) + P-384 point (97)
+	hpkePrivateKeySize        = 32   // hybrid KEM seed
 )
 
 // -----------------------------------------------------------------------------
 
 type Key struct {
 	version  uint32
-	key      interface{}
+	key      any
 	identity bool
 	public   bool
 }
@@ -61,21 +68,62 @@ func FromString(input string) (*Key, error) {
 		if err != nil {
 			return nil, fmt.Errorf("unable to decode public key: %w", err)
 		}
-		x, y := elliptic.UnmarshalCompressed(elliptic.P384(), pkRaw)
-		if x == nil || y == nil {
+		// Rebuild the public key from the compressed point
+		pk, err := crypto.PublicKeyFromCompressed(elliptic.P384(), pkRaw)
+		if err != nil {
 			return nil, errors.New("unable to unmarshal the public key")
 		}
-
-		// Rebuild the public key
-		var pk ecdsa.PublicKey
-		pk.Curve = elliptic.P384()
-		pk.X = x
-		pk.Y = y
 
 		// Return wrapped key
 		return &Key{
 			version:  2,
-			key:      &pk,
+			key:      pk,
+			identity: true,
+			public:   true,
+		}, nil
+
+	// HPKE hybrid sealing public key (v3)
+	case strings.HasPrefix(input, V3IdentityPublicKeyPrefix):
+		// Decode public key
+		pkRaw, err := base64.RawURLEncoding.DecodeString(input[7:])
+		if err != nil {
+			return nil, fmt.Errorf("unable to decode public key: %w", err)
+		}
+		if len(pkRaw) != hpkePublicKeySize {
+			return nil, errors.New("invalid public key size")
+		}
+		pk, err := hpke.MLKEM1024P384().NewPublicKey(pkRaw)
+		if err != nil {
+			return nil, fmt.Errorf("invalid public key: %w", err)
+		}
+
+		// Return wrapped key
+		return &Key{
+			version:  3,
+			key:      pk,
+			identity: true,
+			public:   true,
+		}, nil
+
+	// ML-DSA-65 signing public key (v3)
+	case strings.HasPrefix(input, V3SigningPublicKeyPrefix):
+		// Decode public key
+		pkRaw, err := base64.RawURLEncoding.DecodeString(input[7:])
+		if err != nil {
+			return nil, fmt.Errorf("unable to decode public key: %w", err)
+		}
+		if len(pkRaw) != mldsa.MLDSA65PublicKeySize {
+			return nil, errors.New("invalid public key size")
+		}
+		pk, err := mldsa.NewPublicKey(mldsa.MLDSA65(), pkRaw)
+		if err != nil {
+			return nil, fmt.Errorf("invalid public key: %w", err)
+		}
+
+		// Return wrapped key
+		return &Key{
+			version:  3,
+			key:      pk,
 			identity: true,
 			public:   true,
 		}, nil
@@ -105,6 +153,9 @@ func (k *Key) Verify(message, signature []byte) bool {
 	case ed25519.PublicKey:
 		// Verify the signature
 		return ed25519.Verify(keyRaw, message, signature)
+	case *mldsa.PublicKey:
+		// Verify the signature
+		return mldsa.Verify(keyRaw, message, signature, nil) == nil
 	default:
 	}
 
@@ -115,9 +166,17 @@ func (k *Key) String() string {
 	var payload []byte
 	switch keyRaw := k.key.(type) {
 	case *ecdsa.PublicKey:
-		payload = elliptic.MarshalCompressed(keyRaw.Curve, keyRaw.X, keyRaw.Y)
+		compressed, err := crypto.CompressedPublicKey(keyRaw)
+		if err != nil {
+			return ""
+		}
+		payload = compressed
 	case ed25519.PublicKey:
 		payload = keyRaw
+	case hpke.PublicKey:
+		payload = keyRaw.Bytes()
+	case *mldsa.PublicKey:
+		return fmt.Sprintf("%s%s", V3SigningPublicKeyPrefix, base64.RawURLEncoding.EncodeToString(keyRaw.Bytes()))
 	default:
 		return ""
 	}
@@ -129,7 +188,11 @@ func (k *Key) SealingKey() string {
 	var payload []byte
 	switch keyRaw := k.key.(type) {
 	case *ecdsa.PublicKey:
-		payload = elliptic.MarshalCompressed(keyRaw.Curve, keyRaw.X, keyRaw.Y)
+		compressed, err := crypto.CompressedPublicKey(keyRaw)
+		if err != nil {
+			return ""
+		}
+		payload = compressed
 	case ed25519.PublicKey:
 		// Convert Ed25519 to X25519
 		var pkRaw [32]byte
@@ -137,6 +200,9 @@ func (k *Key) SealingKey() string {
 			return ""
 		}
 		payload = pkRaw[:]
+	case hpke.PublicKey:
+		// The v3 sealing key is the HPKE public key itself
+		payload = keyRaw.Bytes()
 	default:
 		return ""
 	}

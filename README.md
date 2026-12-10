@@ -22,7 +22,6 @@
     - [Non-nix managed environment](#non-nix-managed-environment)
       - [Check your go version](#check-your-go-version)
       - [Install mage](#install-mage)
-        - [From source](#from-source)
       - [Bootstrap tools](#bootstrap-tools)
   - [Mage targets](#mage-targets)
 - [Plugins](#plugins)
@@ -223,7 +222,7 @@ $ nix develop
 
 ```sh
 $ go version
-go version go1.21 linux/amd64
+go version go1.27.4 linux/amd64
 ```
 
 > Simple go version manager - <https://github.com/stefanmaric/g>
@@ -231,15 +230,10 @@ go version go1.21 linux/amd64
 #### Install mage
 
 [Mage](https://magefile.org/) is an alternative to Make where language used is Go.
-You can install it using 2 different methods.
-
-##### From source
 
 ```sh
 # Install mage
-git clone https://github.com/magefile/mage
-cd mage
-go run bootstrap.go
+go install github.com/magefile/mage@latest
 ```
 
 #### Bootstrap tools

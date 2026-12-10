@@ -18,8 +18,7 @@ func Import() error {
 	color.Cyan("## Process imports")
 
 	for pth := range CollectedGoFiles {
-		args := []string{"write", "-s", "Standard", "-s", "Prefix(golang.org/x/)", "-s", "Default", "-s", "Prefix(github.com/zntrio)"}
-		args = append(args, pth)
+		args := []string{"write", "-s", "Standard", "-s", "Prefix(golang.org/x/)", "-s", "Default", "-s", "Prefix(github.com/zntrio)", pth}
 
 		if err := sh.RunV("gci", args...); err != nil {
 			return err

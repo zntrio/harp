@@ -1,0 +1,61 @@
+// HARP v3 container sealing protocol — hybrid post-quantum sealing.
+//
+// One-way sealing of a container to a recipient:
+//   - payload key pkey wrapped per recipient via HPKE (KEM encapsulation +
+//     key schedule + AEAD), KEM is the hybrid MLKEM1024-P384 shape; the
+//     implementation's SHAKE256 KDF is abstracted as Verifpal's HKDF;
+//   - ephemeral ML-DSA signing key signs the protected content; its public
+//     key is encrypted under the payload key (container box);
+//   - payload (signature || content) encrypted under the payload key.
+//
+// The pre-shared key (bound into the HPKE context as a second knowledge
+// factor) and multi-recipient fan-out are implementation-level and are not
+// modelled here; this model establishes the single-recipient core.
+//
+// Expected: c0a1 — confidentiality holds; authentication fails by design:
+// sealing to a public key is open (anyone may encapsulate to rpk) and a
+// one-way seal carries no recipient context, exactly as RFC 9180 base mode
+// offers no sender authentication.
+attacker[active]
+
+principal Recipient[
+	knows private rkey
+	rpk = PUBKEY(rkey)
+]
+
+// Guarded: the sealer holds the recipient's genuine sealing public key
+// (distributed out-of-band via the identity), so it is not substitutable.
+Recipient -> Sealer: [rpk]
+
+principal Sealer[
+	knows public info, domain, hdr
+	knows private pt
+	generates pkey, skey, r, n_wrap, n_box, n_raw
+	gsk = PUBKEY(skey)
+	ss, encapped = KEM_ENCAP(rpk, r)
+	wrapKey = HKDF(nil, ss, info)
+	wrapped = AEAD_ENC(wrapKey, n_wrap, pkey, nil)
+	box = AEAD_ENC(pkey, n_box, gsk, nil)
+	protected = CONCAT(domain, HASH(hdr), HASH(pt))
+	sig = SIGN(skey, protected)
+	raw = AEAD_ENC(pkey, n_raw, CONCAT(sig, pt), nil)
+]
+
+Sealer -> Recipient: encapped, wrapped, n_wrap, box, n_box, raw, n_raw
+
+principal Recipient[
+	knows public info, domain, hdr
+	ss_r = KEM_DECAP(rkey, encapped)?
+	wrapKey_r = HKDF(nil, ss_r, info)
+	pkey_r = AEAD_DEC(wrapKey_r, n_wrap, wrapped, nil)?
+	gsk_r = AEAD_DEC(pkey_r, n_box, box, nil)?
+	rawPt = AEAD_DEC(pkey_r, n_raw, raw, nil)?
+	sig_r, pt_r = SPLIT(rawPt)?
+	protected_r = CONCAT(domain, HASH(hdr), HASH(pt_r))
+	sigValid = SIGNVERIF(gsk_r, protected_r, sig_r)?
+]
+
+queries[
+	confidentiality? pt
+	authentication? Sealer -> Recipient: raw
+]

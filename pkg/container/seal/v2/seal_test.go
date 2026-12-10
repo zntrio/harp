@@ -2,19 +2,25 @@
 // SPDX-FileCopyrightText: 2019-2023 Thibault NORMAND <me@zenithar.org>
 //
 // SPDX-License-Identifier: Apache-2.0 AND MIT
+
 package v2
 
 import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
 	"crypto/rand"
+	"encoding/base64"
+	"errors"
 	"testing"
 
 	"github.com/awnumar/memguard"
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
-	fuzz "github.com/google/gofuzz"
 	"github.com/stretchr/testify/assert"
-
+	"google.golang.org/protobuf/proto"
 	containerv1 "zntr.io/harp/v2/api/gen/go/harp/container/v1"
+	"zntr.io/harp/v2/pkg/container/seal"
+	"zntr.io/harp/v2/pkg/sdk/security/crypto"
 )
 
 var (
@@ -218,29 +224,32 @@ func Test_Seal_Unseal_WithPSK(t *testing.T) {
 	}
 }
 
-func Test_Seal_Fuzz(t *testing.T) {
+func Fuzz_Seal(f *testing.F) {
 	adapter := New()
 
 	// Making sure the function never panics
-	for i := 0; i < 500; i++ {
-		f := fuzz.New()
+	headersSeed, err := proto.Marshal(&containerv1.Header{})
+	if err != nil {
+		panic(err)
+	}
+
+	f.Add(headersSeed, []byte{0x00, 0x00}, "")
+	f.Fuzz(func(t *testing.T, headersB, raw []byte, publicKey string) {
+		var headers containerv1.Header
 
 		// Prepare arguments
-		var (
-			publicKey string
-		)
-		input := containerv1.Container{
-			Headers: &containerv1.Header{},
-			Raw:     []byte{0x00, 0x00},
+		if err := proto.Unmarshal(headersB, &headers); err != nil {
+			return
 		}
 
-		f.Fuzz(&input.Headers)
-		f.Fuzz(&input.Raw)
-		f.Fuzz(&publicKey)
+		input := containerv1.Container{
+			Headers: &headers,
+			Raw:     raw,
+		}
 
 		// Execute
 		adapter.Seal(rand.Reader, &input, publicKey)
-	}
+	})
 }
 
 // -----------------------------------------------------------------------------.
@@ -267,4 +276,156 @@ func Benchmark_Seal(b *testing.B) {
 	}
 
 	benchmarkSeal(input, []string{publicKey}, b)
+}
+
+type failReader struct{}
+
+func (failReader) Read([]byte) (int, error) { return 0, errors.New("read failed") }
+
+// validCompressedPubKey returns a well-formed compressed P-384 public key.
+func validCompressedPubKey(t *testing.T) []byte {
+	t.Helper()
+	priv, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+	assert.NoError(t, err)
+	pub, err := crypto.CompressedPublicKey(&priv.PublicKey)
+	assert.NoError(t, err)
+	return pub
+}
+
+// validEncodedPubKey returns a well-formed, encoded X25519 public key.
+func validEncodedPubKey(t *testing.T) string {
+	t.Helper()
+	return PublicKeyPrefix + base64.RawURLEncoding.EncodeToString(validCompressedPubKey(t))
+}
+
+func Test_publicKeys_Errors(t *testing.T) {
+	a := &adapter{}
+
+	t.Run("bad prefix", func(t *testing.T) {
+		_, err := a.publicKeys("wrong-prefix-key")
+		assert.Error(t, err)
+		assert.Contains(t, err.Error(), "unsuppored public key")
+	})
+
+	t.Run("bad base64", func(t *testing.T) {
+		_, err := a.publicKeys(PublicKeyPrefix + "!!!not-base64!!!")
+		assert.Error(t, err)
+		assert.Contains(t, err.Error(), "unable to decode public key")
+	})
+
+	t.Run("bad length", func(t *testing.T) {
+		_, err := a.publicKeys(PublicKeyPrefix + base64.RawURLEncoding.EncodeToString([]byte("short")))
+		assert.Error(t, err)
+		assert.Contains(t, err.Error(), "invalid public key length")
+	})
+
+	t.Run("invalid compressed point", func(t *testing.T) {
+		_, err := a.publicKeys(PublicKeyPrefix + base64.RawURLEncoding.EncodeToString(make([]byte, publicKeySize)))
+		assert.Error(t, err)
+		assert.Contains(t, err.Error(), "invalid public key")
+	})
+}
+
+func Test_GenerateKey_Errors(t *testing.T) {
+	a := &adapter{}
+
+	t.Run("short master key", func(t *testing.T) {
+		short := memguard.NewBufferFromBytes(make([]byte, 16))
+		_, _, err := a.GenerateKey(seal.WithDeterministicKey(short, "target"))
+		assert.Error(t, err)
+		assert.Contains(t, err.Error(), "master key must be 32 bytes")
+	})
+
+	t.Run("failing random source", func(t *testing.T) {
+		_, _, err := a.GenerateKey(seal.WithRandom(failReader{}))
+		assert.Error(t, err)
+		assert.Contains(t, err.Error(), "unable to generate container key")
+	})
+}
+
+func Test_seal_Errors(t *testing.T) {
+	a := &adapter{}
+
+	t.Run("failing rand", func(t *testing.T) {
+		container := &containerv1.Container{Headers: &containerv1.Header{}}
+		_, err := a.seal(failReader{}, container, nil, validEncodedPubKey(t))
+		assert.Error(t, err)
+		assert.Contains(t, err.Error(), "unable to generate encryption key")
+	})
+}
+
+func Test_unseal_Errors(t *testing.T) {
+	a := &adapter{}
+	identity := memguard.NewBufferFromBytes([]byte("some-identity"))
+	validPub := validCompressedPubKey(t)
+
+	t.Run("nil identity", func(t *testing.T) {
+		container := &containerv1.Container{Headers: &containerv1.Header{}}
+		_, err := a.unseal(container, nil, nil)
+		assert.Error(t, err)
+		assert.Contains(t, err.Error(), "without container key")
+	})
+
+	t.Run("content type mismatch", func(t *testing.T) {
+		container := &containerv1.Container{Headers: &containerv1.Header{ContentType: "wrong"}}
+		_, err := a.unseal(container, identity, nil)
+		assert.Error(t, err)
+		assert.Contains(t, err.Error(), "unable to unseal container")
+	})
+
+	t.Run("invalid public size", func(t *testing.T) {
+		container := &containerv1.Container{Headers: &containerv1.Header{
+			ContentType:         containerSealedContentType,
+			EncryptionPublicKey: []byte("short"),
+		}}
+		_, err := a.unseal(container, identity, nil)
+		assert.Error(t, err)
+		assert.Contains(t, err.Error(), "invalid container public size")
+	})
+
+	t.Run("invalid compressed point", func(t *testing.T) {
+		container := &containerv1.Container{Headers: &containerv1.Header{
+			ContentType:         containerSealedContentType,
+			EncryptionPublicKey: make([]byte, publicKeySize),
+		}}
+		_, err := a.unseal(container, identity, nil)
+		assert.Error(t, err)
+		assert.Contains(t, err.Error(), "invalid container signing public key")
+	})
+
+	t.Run("invalid private key base64", func(t *testing.T) {
+		container := &containerv1.Container{Headers: &containerv1.Header{
+			ContentType:         containerSealedContentType,
+			EncryptionPublicKey: validPub,
+		}}
+		badIdentity := memguard.NewBufferFromBytes([]byte(PrivateKeyPrefix + "!!!not-base64!!!"))
+		_, err := a.unseal(container, badIdentity, nil)
+		assert.Error(t, err)
+		assert.Contains(t, err.Error(), "unable to decode private key")
+	})
+
+	t.Run("invalid private key length", func(t *testing.T) {
+		container := &containerv1.Container{Headers: &containerv1.Header{
+			ContentType:         containerSealedContentType,
+			EncryptionPublicKey: validPub,
+		}}
+		shortKey := memguard.NewBufferFromBytes(
+			[]byte(PrivateKeyPrefix + base64.RawURLEncoding.EncodeToString([]byte("short"))))
+		_, err := a.unseal(container, shortKey, nil)
+		assert.Error(t, err)
+		assert.Contains(t, err.Error(), "invalid identity private key length")
+	})
+
+	t.Run("invalid identity private key", func(t *testing.T) {
+		container := &containerv1.Container{Headers: &containerv1.Header{
+			ContentType:         containerSealedContentType,
+			EncryptionPublicKey: validPub,
+		}}
+		// 48 zero bytes decode but are not a valid raw P-384 scalar.
+		zeroKey := memguard.NewBufferFromBytes(
+			[]byte(PrivateKeyPrefix + base64.RawURLEncoding.EncodeToString(make([]byte, privateKeySize))))
+		_, err := a.unseal(container, zeroKey, nil)
+		assert.Error(t, err)
+		assert.Contains(t, err.Error(), "invalid identity private key")
+	})
 }

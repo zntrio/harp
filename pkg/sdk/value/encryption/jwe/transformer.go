@@ -9,7 +9,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/go-jose/go-jose/v3"
+	"github.com/lestrrat-go/jwx/v4/jwa"
+	"github.com/lestrrat-go/jwx/v4/jwe"
 	"zntr.io/harp/v2/pkg/sdk/types"
 	"zntr.io/harp/v2/pkg/sdk/value"
 )
@@ -17,19 +18,37 @@ import (
 // PBKDF2SaltSize is the default size of the salt for PBKDF2, 128-bit salt.
 const PBKDF2SaltSize = 16
 
-// PBKDF2Iterations is the default number of iterations for PBKDF2, 100k
-// iterations. Nist recommends at least 10k, 1Passsword uses 100k.
-const PBKDF2Iterations = 500001
+// PBKDF2Iterations is the PBKDF2 iteration count used when encrypting.
+// It follows the jwx/v4 default and OWASP guidance for PBES2-HS256+A128KW.
+// NOTE: jwx/v3 consumers enforce a 10000-iteration ceiling and will reject
+// tokens produced here; acceptable once v3 consumers are retired.
+const PBKDF2Iterations = 600000
+
+// maxPBES2Count is the highest PBKDF2 iteration count accepted when
+// decrypting. It covers tokens produced with earlier defaults of this
+// transformer (500001) and by jwx/v4 producers (up to 1000000).
+const maxPBES2Count = 1000000
 
 // transformer returns a JWE encryption transformer.
-func transformer(key interface{}, keyAlgorithm jose.KeyAlgorithm, contentEncryption jose.ContentEncryption) (value.Transformer, error) {
+func transformer(key any, keyAlgorithm jwa.KeyEncryptionAlgorithm, contentEncryption jwa.ContentEncryptionAlgorithm) (value.Transformer, error) {
 	if types.IsNil(key) {
 		return nil, fmt.Errorf("jwe: encryption key must not be nil")
 	}
 
+	// jwx requires []byte keys for AES-KW and PBES2 algorithms.
+	var keyBytes []byte
+	switch k := key.(type) {
+	case []byte:
+		keyBytes = k
+	case string:
+		keyBytes = []byte(k)
+	default:
+		return nil, fmt.Errorf("jwe: unsupported encryption key type %T", key)
+	}
+
 	// Return decorator constructor
 	return &jweTransformer{
-		key:               key,
+		key:               keyBytes,
 		keyAlgorithm:      keyAlgorithm,
 		contentEncryption: contentEncryption,
 	}, nil
@@ -38,55 +57,35 @@ func transformer(key interface{}, keyAlgorithm jose.KeyAlgorithm, contentEncrypt
 // -----------------------------------------------------------------------------
 
 type jweTransformer struct {
-	key               interface{}
-	keyAlgorithm      jose.KeyAlgorithm
-	contentEncryption jose.ContentEncryption
+	key               []byte
+	keyAlgorithm      jwa.KeyEncryptionAlgorithm
+	contentEncryption jwa.ContentEncryptionAlgorithm
 }
 
 func (d *jweTransformer) To(_ context.Context, input []byte) ([]byte, error) {
-	// Prepare JOSE recipient
-	recipient := jose.Recipient{
-		Algorithm:  d.keyAlgorithm,
-		Key:        d.key,
-		PBES2Count: PBKDF2Iterations,
-	}
-
-	// JWE Header
-	opts := new(jose.EncrypterOptions)
-
-	// Prepare encryption
-	encrypter, err := jose.NewEncrypter(d.contentEncryption, recipient, opts)
-	if err != nil {
-		return nil, fmt.Errorf("jwe: unable to initialize encrypter: %w", err)
-	}
-
-	// Encrypt the input
-	jwe, err := encrypter.Encrypt(input)
+	// Encrypt the input as a compact JWE token
+	out, err := jwe.Encrypt(input,
+		jwe.WithKey(d.keyAlgorithm, d.key),
+		jwe.WithContentEncryption(d.contentEncryption),
+		jwe.WithPBES2Count(PBKDF2Iterations),
+	)
 	if err != nil {
 		return nil, fmt.Errorf("jwe: unable to encrypt identity keypair: %w", err)
 	}
 
-	// Assemble final JWE
-	out, err := jwe.CompactSerialize()
-	if err != nil {
-		return nil, fmt.Errorf("jwe: unable to serialize encrypted payload: %w", err)
-	}
-
 	// No error
-	return []byte(out), nil
+	return out, nil
 }
 
 func (d *jweTransformer) From(_ context.Context, input []byte) ([]byte, error) {
-	// Parse JWE Token
-	jwe, errParse := jose.ParseEncrypted(string(input))
-	if errParse != nil {
-		return nil, fmt.Errorf("jwe: unable to parse JWE token")
-	}
-
-	// Try to decrypt with given passphrase
-	payload, errDecrypt := jwe.Decrypt(d.key)
-	if errDecrypt != nil {
-		return nil, fmt.Errorf("jwe: unable to decrypt JWE token")
+	// Decrypt the JWE token. The PBES2 count ceiling is raised so tokens
+	// encrypted with earlier defaults (500001) remain decryptable.
+	payload, err := jwe.Decrypt(input,
+		jwe.WithKey(d.keyAlgorithm, d.key),
+		jwe.WithMaxPBES2Count(maxPBES2Count),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("jwe: unable to decrypt JWE token: %w", err)
 	}
 
 	// No error

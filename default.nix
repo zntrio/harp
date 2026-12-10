@@ -6,7 +6,7 @@ buildGoModule rec {
   src = lib.cleanSource ./.;
 
   subPackages = [ "cmd/harp" ];
-  vendorHash = "sha256-BpLn0ykQGR2uRoXQwY5tqAo+gm7/Lx8zgh1BHEOFgwQ=";
+  vendorHash = "sha256-k4qRU7hItT18kQxo7mQOiLk64uHjzQ3snxtZYItMzcM=";
   ldflags = [
     "-s" "-w" "-buildid="
     "-X zntr.io/harp/v2/build/version.Name=harp"

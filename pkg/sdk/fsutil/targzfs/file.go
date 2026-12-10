@@ -130,7 +130,7 @@ func (f *tarFile) ModTime() time.Time {
 }
 
 // Sys returns nil.
-func (f *tarFile) Sys() interface{} {
+func (f *tarFile) Sys() any {
 	return nil
 }
 
@@ -174,6 +174,6 @@ func (rf *rootFile) IsDir() bool {
 	return true
 }
 
-func (rf *rootFile) Sys() interface{} {
+func (rf *rootFile) Sys() any {
 	return nil
 }

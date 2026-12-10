@@ -61,7 +61,7 @@ func runPush(ctx context.Context, b *bundlev1.Bundle, client *api.Client, opts *
 	if len(opts.includes) > 0 {
 		filteredPackages := []*bundlev1.Package{}
 		for _, p := range b.Packages {
-			if matchPathRule(p.Name, opts.exclusions) {
+			if matchPathRule(p.Name, opts.includes) {
 				filteredPackages = append(filteredPackages, p)
 			}
 		}

@@ -30,6 +30,6 @@ func IncludeFiles(values ...string) CreateOption {
 // ExcludeFiles sets the file exclusion filter values.
 func ExcludeFiles(values ...string) CreateOption {
 	return func(opts *createOptions) {
-		opts.includeGlobs = values
+		opts.excludeGlobs = values
 	}
 }

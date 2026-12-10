@@ -22,7 +22,7 @@ import (
 var configNewAsEnvFlag bool
 
 // NewConfigCommand initialize a cobra config command tree.
-func NewConfigCommand(conf interface{}, envPrefix string) *cobra.Command {
+func NewConfigCommand(conf any, envPrefix string) *cobra.Command {
 	// Uppercase the prefix
 	upPrefix := strings.ToUpper(envPrefix)
 
@@ -47,7 +47,7 @@ func NewConfigCommand(conf interface{}, envPrefix string) *cobra.Command {
 				fmt.Fprintln(os.Stdout, string(btes))
 			} else {
 				m := flags.AsEnvVariables(conf, upPrefix, true)
-				keys := []string{}
+				keys := make([]string, 0, len(m))
 
 				for k := range m {
 					keys = append(keys, k)

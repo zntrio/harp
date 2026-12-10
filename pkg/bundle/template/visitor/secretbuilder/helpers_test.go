@@ -21,12 +21,12 @@ func TestSuffix(t *testing.T) {
 		ring            csov1.Ring
 		secretPath      string
 		item            *bundlev1.SecretSuffix
-		data            interface{}
+		data            any
 	}
 	tests := []struct {
 		name    string
 		args    args
-		want    map[string]interface{}
+		want    map[string]any
 		wantErr bool
 	}{
 		{
@@ -69,7 +69,7 @@ func TestSuffix(t *testing.T) {
 				},
 			},
 			wantErr: false,
-			want: map[string]interface{}{
+			want: map[string]any{
 				"foo": "123456",
 			},
 		},

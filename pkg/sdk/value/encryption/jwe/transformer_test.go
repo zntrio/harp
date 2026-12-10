@@ -11,7 +11,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/go-jose/go-jose/v3"
+	"github.com/lestrrat-go/jwx/v4/jwa"
+	"github.com/stretchr/testify/assert"
 )
 
 func mustDecodeBase64(in string) []byte {
@@ -25,9 +26,9 @@ func mustDecodeBase64(in string) []byte {
 
 func Test_jweTransformer_To(t *testing.T) {
 	type fields struct {
-		key               interface{}
-		keyAlgorithm      jose.KeyAlgorithm
-		contentEncryption jose.ContentEncryption
+		key               []byte
+		keyAlgorithm      jwa.KeyEncryptionAlgorithm
+		contentEncryption jwa.ContentEncryptionAlgorithm
 	}
 	type args struct {
 		in0   context.Context
@@ -48,8 +49,8 @@ func Test_jweTransformer_To(t *testing.T) {
 			name: "a128kw",
 			fields: fields{
 				key:               []byte("deterministic-key-for-test-00001"),
-				keyAlgorithm:      jose.A128KW,
-				contentEncryption: jose.A128GCM,
+				keyAlgorithm:      jwa.A128KW(),
+				contentEncryption: jwa.A128GCM(),
 			},
 			args: args{
 				input: []byte("cleartext message"),
@@ -60,8 +61,8 @@ func Test_jweTransformer_To(t *testing.T) {
 			name: "a192kw",
 			fields: fields{
 				key:               []byte("deterministic-key-for-test-00001"),
-				keyAlgorithm:      jose.A192KW,
-				contentEncryption: jose.A128GCM,
+				keyAlgorithm:      jwa.A192KW(),
+				contentEncryption: jwa.A128GCM(),
 			},
 			args: args{
 				input: []byte("cleartext message"),
@@ -72,8 +73,8 @@ func Test_jweTransformer_To(t *testing.T) {
 			name: "a256kw",
 			fields: fields{
 				key:               []byte("deterministic-key-for-test-00001"),
-				keyAlgorithm:      jose.A256KW,
-				contentEncryption: jose.A256GCM,
+				keyAlgorithm:      jwa.A256KW(),
+				contentEncryption: jwa.A256GCM(),
 			},
 			args: args{
 				input: []byte("cleartext message"),
@@ -84,8 +85,8 @@ func Test_jweTransformer_To(t *testing.T) {
 			name: "pbes2-hs256-a128kw",
 			fields: fields{
 				key:               []byte("deterministic-key-for-test-0001"),
-				keyAlgorithm:      jose.PBES2_HS256_A128KW,
-				contentEncryption: jose.A128GCM,
+				keyAlgorithm:      jwa.PBES2_HS256_A128KW(),
+				contentEncryption: jwa.A128GCM(),
 			},
 			args: args{
 				input: []byte("cleartext message"),
@@ -96,8 +97,8 @@ func Test_jweTransformer_To(t *testing.T) {
 			name: "pbes2-hs384-a192kw",
 			fields: fields{
 				key:               []byte("deterministic-key-for-test-0001"),
-				keyAlgorithm:      jose.PBES2_HS384_A192KW,
-				contentEncryption: jose.A192GCM,
+				keyAlgorithm:      jwa.PBES2_HS384_A192KW(),
+				contentEncryption: jwa.A192GCM(),
 			},
 			args: args{
 				input: []byte("cleartext message"),
@@ -108,8 +109,8 @@ func Test_jweTransformer_To(t *testing.T) {
 			name: "pbes2-hs512-a256kw",
 			fields: fields{
 				key:               []byte("deterministic-key-for-test-0001"),
-				keyAlgorithm:      jose.PBES2_HS512_A256KW,
-				contentEncryption: jose.A256GCM,
+				keyAlgorithm:      jwa.PBES2_HS512_A256KW(),
+				contentEncryption: jwa.A256GCM(),
 			},
 			args: args{
 				input: []byte("cleartext message"),
@@ -135,9 +136,9 @@ func Test_jweTransformer_To(t *testing.T) {
 
 func Test_jweTransformer_From(t *testing.T) {
 	type fields struct {
-		key               interface{}
-		keyAlgorithm      jose.KeyAlgorithm
-		contentEncryption jose.ContentEncryption
+		key               []byte
+		keyAlgorithm      jwa.KeyEncryptionAlgorithm
+		contentEncryption jwa.ContentEncryptionAlgorithm
 	}
 	type args struct {
 		input []byte
@@ -156,7 +157,7 @@ func Test_jweTransformer_From(t *testing.T) {
 		{
 			name: "empty",
 			fields: fields{
-				key: (""),
+				key: []byte(""),
 			},
 			args: args{
 				input: []byte{},
@@ -168,8 +169,8 @@ func Test_jweTransformer_From(t *testing.T) {
 			name: "valid",
 			fields: fields{
 				key:               mustDecodeBase64("abSOB6OHnFK1CHIm60OXsA=="),
-				keyAlgorithm:      jose.A128KW,
-				contentEncryption: jose.A128GCM,
+				keyAlgorithm:      jwa.A128KW(),
+				contentEncryption: jwa.A128GCM(),
 			},
 			args: args{
 				input: []byte("eyJhbGciOiJBMTI4S1ciLCJlbmMiOiJBMTI4R0NNIn0.22-PjbJqsJ6TFVLhPwYJG3a0HZq0cAcf.zWKWg_GfycXIrVa9.6XvjKMvr2CjG.pcMO_ou5QqTa6u6PzDWFIg"),
@@ -193,6 +194,42 @@ func Test_jweTransformer_From(t *testing.T) {
 			if !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("jweTransformer.From() = %v, want %v", got, tt.want)
 			}
+		})
+	}
+}
+
+func Test_jweTransformer_Roundtrip(t *testing.T) {
+	testcases := []struct {
+		name              string
+		key               []byte
+		keyAlgorithm      jwa.KeyEncryptionAlgorithm
+		contentEncryption jwa.ContentEncryptionAlgorithm
+	}{
+		{
+			name:              "a128kw",
+			key:               []byte("deterministickey"),
+			keyAlgorithm:      jwa.A128KW(),
+			contentEncryption: jwa.A128GCM(),
+		},
+		{
+			name:              "pbes2-hs256-a128kw",
+			key:               []byte("deterministic-key-for-test-0001"),
+			keyAlgorithm:      jwa.PBES2_HS256_A128KW(),
+			contentEncryption: jwa.A128GCM(),
+		},
+	}
+	for _, tt := range testcases {
+		t.Run(tt.name, func(t *testing.T) {
+			d := &jweTransformer{
+				key:               tt.key,
+				keyAlgorithm:      tt.keyAlgorithm,
+				contentEncryption: tt.contentEncryption,
+			}
+			encrypted, err := d.To(context.Background(), []byte("cleartext message"))
+			assert.NoError(t, err)
+			got, err := d.From(context.Background(), encrypted)
+			assert.NoError(t, err)
+			assert.Equal(t, []byte("cleartext message"), got)
 		})
 	}
 }

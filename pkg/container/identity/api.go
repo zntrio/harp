@@ -26,6 +26,7 @@ type Identity struct {
 	Timestamp   time.Time   `json:"@timestamp"`
 	Description string      `json:"@description"`
 	Public      string      `json:"public"`
+	Signing     string      `json:"signing,omitempty"`
 	Private     *PrivateKey `json:"private"`
 	Signature   string      `json:"signature"`
 }
@@ -89,8 +90,13 @@ func (i *Identity) Verify() error {
 		return fmt.Errorf("unable to decode the signature: %w", err)
 	}
 
-	// Decode public key
-	pubKey, err := key.FromString(id.Public)
+	// Decode public key: v3 identities verify with the signing key
+	var pubKey *key.Key
+	if id.Signing != "" {
+		pubKey, err = key.FromString(id.Signing)
+	} else {
+		pubKey, err = key.FromString(id.Public)
+	}
 	if err != nil {
 		return fmt.Errorf("unable to decode public key: %w", err)
 	}

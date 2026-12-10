@@ -11,7 +11,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/go-jose/go-jose/v3"
+	"github.com/lestrrat-go/jwx/v4/jwa"
 	"zntr.io/harp/v2/pkg/sdk/value"
 	"zntr.io/harp/v2/pkg/sdk/value/encryption"
 )
@@ -74,7 +74,7 @@ func Transformer(algorithm KeyAlgorithm, key string) (value.Transformer, error) 
 		if len(k) < 16 {
 			return nil, errors.New("jwe: key too short")
 		}
-		return transformer(k, jose.A128KW, jose.A128GCM)
+		return transformer(k, jwa.A128KW(), jwa.A128GCM())
 	case AES192_KW:
 		// Try to decode the key
 		k, err := base64.URLEncoding.DecodeString(key)
@@ -84,7 +84,7 @@ func Transformer(algorithm KeyAlgorithm, key string) (value.Transformer, error) 
 		if len(k) < 24 {
 			return nil, errors.New("jwe: key too short")
 		}
-		return transformer(k, jose.A192KW, jose.A192GCM)
+		return transformer(k, jwa.A192KW(), jwa.A192GCM())
 	case AES256_KW:
 		// Try to decode the key
 		k, err := base64.URLEncoding.DecodeString(key)
@@ -94,13 +94,13 @@ func Transformer(algorithm KeyAlgorithm, key string) (value.Transformer, error) 
 		if len(k) < 32 {
 			return nil, errors.New("jwe: key too short")
 		}
-		return transformer(k, jose.A256KW, jose.A256GCM)
+		return transformer(k, jwa.A256KW(), jwa.A256GCM())
 	case PBES2_HS256_A128KW:
-		return transformer(key, jose.PBES2_HS256_A128KW, jose.A128GCM)
+		return transformer(key, jwa.PBES2_HS256_A128KW(), jwa.A128GCM())
 	case PBES2_HS384_A192KW:
-		return transformer(key, jose.PBES2_HS384_A192KW, jose.A192GCM)
+		return transformer(key, jwa.PBES2_HS384_A192KW(), jwa.A192GCM())
 	case PBES2_HS512_A256KW:
-		return transformer(key, jose.PBES2_HS512_A256KW, jose.A256GCM)
+		return transformer(key, jwa.PBES2_HS512_A256KW(), jwa.A256GCM())
 	default:
 	}
 

@@ -52,7 +52,7 @@ func (t *ObjectTask) Run(ctx context.Context) error {
 		return fmt.Errorf("unable to transform the bundle as a map: %w", err)
 	}
 
-	var toEncode interface{}
+	var toEncode any
 
 	// Expand if required
 	if t.Expand {

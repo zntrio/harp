@@ -7,6 +7,7 @@ package flags
 
 import (
 	"fmt"
+	"maps"
 	"strconv"
 	"strings"
 
@@ -15,7 +16,7 @@ import (
 )
 
 // AsEnvVariables sets struct values from environment variables.
-func AsEnvVariables(o interface{}, prefix string, skipCommented bool) map[string]string {
+func AsEnvVariables(o any, prefix string, skipCommented bool) map[string]string {
 	r := map[string]string{}
 	prefix = strings.ToUpper(prefix)
 	delim := "_"
@@ -36,9 +37,7 @@ func AsEnvVariables(o interface{}, prefix string, skipCommented bool) map[string
 		}
 		if structs.IsStruct(f.Value()) {
 			rf := AsEnvVariables(f.Value(), prefix+delim+f.Name(), skipCommented)
-			for k, v := range rf {
-				r[k] = v
-			}
+			maps.Copy(r, rf)
 		} else {
 			r[prefix+"_"+strings.ToUpper(f.Name())] = fmt.Sprintf("%v", f.Value())
 		}

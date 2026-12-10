@@ -6,8 +6,10 @@
 package docker
 
 import (
+	"context"
 	"fmt"
 	"os"
+	"os/exec"
 	"strings"
 	"time"
 
@@ -15,8 +17,6 @@ import (
 	"github.com/magefile/mage/sh"
 	"zntr.io/harp/v2/build/artifact"
 	"zntr.io/harp/v2/build/mage/git"
-
-	exec "golang.org/x/sys/execabs"
 )
 
 var dockerTemplate = strings.TrimSpace(`
@@ -117,7 +117,7 @@ func Build(cmd *artifact.Command) func() error {
 			toolImageName = os.Getenv("TOOL_IMAGE_NAME")
 		}
 
-		buf, err := merge(dockerTemplate, map[string]interface{}{
+		buf, err := merge(dockerTemplate, map[string]any{
 			"ToolImageName": toolImageName,
 			"BuildDate":     time.Now().Format(time.RFC3339),
 			"Version":       git.Tag,
@@ -135,7 +135,7 @@ func Build(cmd *artifact.Command) func() error {
 
 		// Prepare command
 		//nolint:gosec // expected behavior
-		c := exec.Command("docker", "build",
+		c := exec.CommandContext(context.Background(), "docker", "build",
 			"-t", fmt.Sprintf("elastic/%s", cmd.Kebab()),
 			"-f", "-",
 			"--build-arg", fmt.Sprintf("BUILD_DATE=%s", time.Now().Format(time.RFC3339)),

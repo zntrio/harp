@@ -23,12 +23,27 @@ const (
 	ReaderTimeout = 1 * time.Minute
 )
 
+// readCloser couples a reader with an optional underlying closer.
+// The closer is nil when reading from stdin, making Close a no-op.
+type readCloser struct {
+	io.Reader
+	closer io.Closer
+}
+
+// Close closes the underlying resource when one is set.
+func (r readCloser) Close() error {
+	if r.closer == nil {
+		return nil
+	}
+	return r.closer.Close()
+}
+
 // Reader creates a reader instance according to the given name value
 // Use "" or "-" for Stdin reader, else use a filename.
-func Reader(name string) (io.Reader, error) {
+func Reader(name string) (io.ReadCloser, error) {
 	var (
 		reader io.Reader
-		err    error
+		closer io.Closer
 	)
 
 	// Clean input filename
@@ -50,17 +65,19 @@ func Reader(name string) (io.Reader, error) {
 		reader = bufio.NewReader(os.Stdin)
 		reader = NewTimeoutReader(reader, ReaderTimeout)
 	default:
-		reader, err = os.Open(filepath.Clean(name))
-		if err != nil {
-			return nil, fmt.Errorf("unable to open %q for read: %w", name, err)
+		f, errOpen := os.Open(filepath.Clean(name))
+		if errOpen != nil {
+			return nil, fmt.Errorf("unable to open %q for read: %w", name, errOpen)
 		}
+		reader = f
+		closer = f
 	}
 
 	// Limit the reader
 	limitedReader := &io.LimitedReader{R: reader, N: MaxReaderLimitSize}
 
 	// No error
-	return limitedReader, nil
+	return readCloser{Reader: limitedReader, closer: closer}, nil
 }
 
 // LineReader creates a reder and returns content read line by line.
@@ -72,6 +89,9 @@ func LineReader(name string) ([]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("unable to initialize a content reader: %w", err)
 	}
+
+	// Close the reader
+	defer reader.Close()
 
 	// Read line by line
 	scanner := bufio.NewScanner(reader)

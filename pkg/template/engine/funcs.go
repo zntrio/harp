@@ -10,14 +10,15 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"maps"
 	"net/url"
 	"strconv"
 	"strings"
 	"text/template"
 	"time"
 
+	"al.essio.dev/pkg/shellescape"
 	"github.com/Masterminds/sprig/v3"
-	"github.com/alessio/shellescape"
 	"go.step.sm/crypto/pemutil"
 	"zntr.io/harp/v2/pkg/sdk/security/crypto"
 	"zntr.io/harp/v2/pkg/sdk/security/crypto/bech32"
@@ -113,7 +114,7 @@ func FuncMap(secretReaders []SecretReaderFunc) template.FuncMap {
 			return pemutil.ParseCertificateRequest([]byte(pemData))
 		},
 		"toTLSA": crypto.ToTLSA,
-		"isodate": func(date interface{}) string {
+		"isodate": func(date any) string {
 			var t time.Time
 			switch date := date.(type) {
 			default:
@@ -133,9 +134,7 @@ func FuncMap(secretReaders []SecretReaderFunc) template.FuncMap {
 		},
 	}
 
-	for k, v := range extra {
-		f[k] = v
-	}
+	maps.Copy(f, extra)
 
 	return f
 }

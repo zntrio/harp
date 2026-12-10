@@ -128,7 +128,7 @@ chapter:
 
 // -----------------------------------------------------------------------------
 
-func matchValues(t *testing.T, data map[string]interface{}) {
+func matchValues(t *testing.T, data map[string]any) {
 	if data["poet"] != "Coleridge" {
 		t.Errorf("Unexpected poet: %s", data["poet"])
 	}
@@ -152,9 +152,18 @@ func matchValues(t *testing.T, data map[string]interface{}) {
 	}
 }
 
-func ttpl(tpl string, v map[string]interface{}) (string, error) {
+func ttpl(tpl string, v map[string]any) (string, error) {
 	var b bytes.Buffer
 	tt := template.Must(template.New("t").Parse(tpl))
 	err := tt.Execute(&b, v)
 	return b.String(), err
+}
+
+func FuzzReadValues(f *testing.F) {
+	// Making sure ReadValues never panics
+	f.Add([]byte(`poet: "Coleridge"`))
+	f.Fuzz(func(t *testing.T, in []byte) {
+		// Execute
+		ReadValues(bytes.NewReader(in))
+	})
 }

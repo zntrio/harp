@@ -7,6 +7,7 @@ package v2
 
 import (
 	"bytes"
+	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
 	"reflect"
@@ -14,7 +15,6 @@ import (
 
 	"github.com/awnumar/memguard"
 	"github.com/stretchr/testify/assert"
-
 	containerv1 "zntr.io/harp/v2/api/gen/go/harp/container/v1"
 	"zntr.io/harp/v2/pkg/sdk/security/crypto/deterministicecdsa"
 )
@@ -303,5 +303,125 @@ func TestPreAuthenticationEncoding(t *testing.T) {
 				t.Errorf("pae() = %v, want %v", got, tt.want)
 			}
 		})
+	}
+}
+
+func Test_lengthPrefixedArray(t *testing.T) {
+	if got := lengthPrefixedArray([]byte{}); len(got) != 0 {
+		t.Fatalf("expected empty for empty input, got %v", got)
+	}
+	got := lengthPrefixedArray([]byte("abc"))
+	if len(got) != 7 {
+		t.Fatalf("expected 7 bytes, got %d", len(got))
+	}
+	// First four bytes are the big-endian length prefix.
+	if got[0] != 0 || got[1] != 0 || got[2] != 0 || got[3] != 3 {
+		t.Fatalf("unexpected length prefix: %v", got[:4])
+	}
+}
+
+func Test_kdf_NilKey(t *testing.T) {
+	_, _, _, err := kdf(nil, []byte("salt"))
+	if err == nil {
+		t.Fatal("expected an error for a nil key")
+	}
+}
+
+func Test_encrypt_RandError(t *testing.T) {
+	_, err := encrypt(failReader{}, []byte("payload"), &[32]byte{})
+	if err == nil {
+		t.Fatal("expected an error from a failing reader")
+	}
+}
+
+func Test_encrypt_ValueTooLarge(t *testing.T) {
+	huge := make([]byte, messageLimit+1)
+	_, err := encrypt(failReader{}, huge, &[32]byte{})
+	if err == nil {
+		t.Fatal("expected a value-too-large error")
+	}
+}
+
+func Test_decrypt_TooShort(t *testing.T) {
+	_, err := decrypt([]byte("short"), &[32]byte{})
+	if err == nil {
+		t.Fatal("expected a too-short error")
+	}
+}
+
+func Test_decrypt_MACMismatch(t *testing.T) {
+	// A well-sized but all-zero ciphertext fails the MAC comparison.
+	ciphertext := make([]byte, seedSize+macSize+4)
+	_, err := decrypt(ciphertext, &[32]byte{})
+	if err == nil {
+		t.Fatal("expected a MAC mismatch error")
+	}
+}
+
+func Test_computeHeaderHash_Nil(t *testing.T) {
+	_, err := computeHeaderHash(nil)
+	if err == nil {
+		t.Fatal("expected an error for nil headers")
+	}
+}
+
+func Test_packRecipient_NilArgs(t *testing.T) {
+	t.Run("nil payload key", func(t *testing.T) {
+		_, err := packRecipient(failReader{}, nil, nil, nil, nil)
+		if err == nil {
+			t.Fatal("expected an error")
+		}
+	})
+	t.Run("nil private key", func(t *testing.T) {
+		_, err := packRecipient(failReader{}, &[32]byte{}, nil, nil, nil)
+		if err == nil {
+			t.Fatal("expected an error")
+		}
+	})
+	t.Run("nil public key", func(t *testing.T) {
+		_, err := packRecipient(failReader{}, &[32]byte{}, &ecdsa.PrivateKey{}, nil, nil)
+		if err == nil {
+			t.Fatal("expected an error")
+		}
+	})
+}
+
+func Test_tryRecipientKeys_NoRecipient(t *testing.T) {
+	_, err := tryRecipientKeys(&[32]byte{}, []*containerv1.Recipient{}, nil)
+	if err == nil {
+		t.Fatal("expected a no-recipient error")
+	}
+}
+
+func Test_tryRecipientKeys_InvalidKey(t *testing.T) {
+	derivedKey := &[32]byte{}
+	identifier, err := keyIdentifierFromDerivedKey(derivedKey, nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	// A recipient whose identifier matches but whose key material is too short.
+	r := &containerv1.Recipient{
+		Identifier: identifier,
+		Key:        []byte("tiny"),
+	}
+	if _, err := tryRecipientKeys(derivedKey, []*containerv1.Recipient{r}, nil); err == nil {
+		t.Fatal("expected an invalid-key error")
+	}
+}
+
+func Test_prepareSignature_RandError(t *testing.T) {
+	_, _, err := prepareSignature(failReader{}, &[32]byte{})
+	if err == nil {
+		t.Fatal("expected an error from a failing reader")
+	}
+}
+
+func Test_signContainer_HeaderHashError(t *testing.T) {
+	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatalf("unable to generate key: %v", err)
+	}
+	if _, _, err := signContainer(priv, nil, &containerv1.Container{}); err == nil {
+		t.Fatal("expected an error for nil headers")
 	}
 }

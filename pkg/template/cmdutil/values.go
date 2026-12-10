@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -34,8 +35,8 @@ type ValueOptions struct {
 
 // MergeValues merges values from files specified via -f/--values and directly
 // via --set, --set-string, or --set-file, marshaling them to YAML.
-func (opts *ValueOptions) MergeValues() (map[string]interface{}, error) {
-	base := map[string]interface{}{}
+func (opts *ValueOptions) MergeValues() (map[string]any, error) {
+	base := map[string]any{}
 
 	// save the current directory and chdir back to it when done
 	currentDirectory, err := os.Getwd()
@@ -45,7 +46,7 @@ func (opts *ValueOptions) MergeValues() (map[string]interface{}, error) {
 
 	// User specified a values files via --values
 	for _, filePath := range opts.ValueFiles {
-		currentMap := map[string]interface{}{}
+		currentMap := map[string]any{}
 
 		// Process each file path
 		if err := processFilePath(currentDirectory, filePath, &currentMap); err != nil {
@@ -72,7 +73,7 @@ func (opts *ValueOptions) MergeValues() (map[string]interface{}, error) {
 
 	// User specified a value via --set-file
 	for _, value := range opts.FileValues {
-		reader := func(rs []rune) (interface{}, error) {
+		reader := func(rs []rune) (any, error) {
 			bytes, err := os.ReadFile(string(rs))
 			return string(bytes), err
 		}
@@ -86,7 +87,7 @@ func (opts *ValueOptions) MergeValues() (map[string]interface{}, error) {
 
 // -----------------------------------------------------------------------------
 
-func processFilePath(currentDirectory, filePath string, result interface{}) error {
+func processFilePath(currentDirectory, filePath string, result any) error {
 	defer func() {
 		log.CheckErr("unable to reset to current working directory", os.Chdir(currentDirectory))
 	}()
@@ -156,14 +157,14 @@ func processFilePath(currentDirectory, filePath string, result interface{}) erro
 	// Check prefix
 	if valuePrefix != "" {
 		// Parse with detected parser
-		var fileContent interface{}
+		var fileContent any
 		if err := p.Unmarshal(contentBytes, &fileContent); err != nil {
 			return fmt.Errorf("unable to unmarshal content from %q as %q: %w", filePath, fileType, err)
 		}
 
 		// Re-encode JSON prepending the prefix
 		var buf bytes.Buffer
-		if err := json.NewEncoder(&buf).Encode(map[string]interface{}{
+		if err := json.NewEncoder(&buf).Encode(map[string]any{
 			valuePrefix: fileContent,
 		}); err != nil {
 			return fmt.Errorf("unable to re-encode as JSON with prefix %q, content from %q as %q: %w", valuePrefix, filePath, fileType, err)
@@ -181,15 +182,13 @@ func processFilePath(currentDirectory, filePath string, result interface{}) erro
 	return nil
 }
 
-func mergeMaps(a, b map[string]interface{}) map[string]interface{} {
-	out := make(map[string]interface{}, len(a))
-	for k, v := range a {
-		out[k] = v
-	}
+func mergeMaps(a, b map[string]any) map[string]any {
+	out := make(map[string]any, len(a))
+	maps.Copy(out, a)
 	for k, v := range b {
-		if v, ok := v.(map[string]interface{}); ok {
+		if v, ok := v.(map[string]any); ok {
 			if bv, ok := out[k]; ok {
-				if bv, ok := bv.(map[string]interface{}); ok {
+				if bv, ok := bv.(map[string]any); ok {
 					out[k] = mergeMaps(bv, v)
 					continue
 				}

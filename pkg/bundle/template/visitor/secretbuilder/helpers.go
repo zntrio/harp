@@ -17,7 +17,7 @@ import (
 	"zntr.io/harp/v2/pkg/template/engine"
 )
 
-func parseSecretTemplate(templateContext engine.Context, secretPath string, item *bundlev1.SecretSuffix, data interface{}) (*bundlev1.Package, error) {
+func parseSecretTemplate(templateContext engine.Context, secretPath string, item *bundlev1.SecretSuffix, data any) (*bundlev1.Package, error) {
 	// Prepare secret chain
 	chain, err := buildSecretChain(templateContext, secretPath, item, data)
 	if err != nil {
@@ -28,7 +28,7 @@ func parseSecretTemplate(templateContext engine.Context, secretPath string, item
 	return buildPackage(templateContext, secretPath, chain, item)
 }
 
-func buildSecretChain(templateContext engine.Context, secretPath string, item *bundlev1.SecretSuffix, data interface{}) (*bundlev1.SecretChain, error) {
+func buildSecretChain(templateContext engine.Context, secretPath string, item *bundlev1.SecretSuffix, data any) (*bundlev1.SecretChain, error) {
 	// Check arguments
 	if types.IsNil(templateContext) {
 		return nil, errors.New("unable to process with nil context")
@@ -93,7 +93,7 @@ func buildSecretChain(templateContext engine.Context, secretPath string, item *b
 }
 
 // suffix is a function used for suffix template compiler.
-func renderSuffix(templateContext engine.Context, secretPath string, item *bundlev1.SecretSuffix, data interface{}) (map[string]interface{}, error) {
+func renderSuffix(templateContext engine.Context, secretPath string, item *bundlev1.SecretSuffix, data any) (map[string]any, error) {
 	// Check input
 	if types.IsNil(templateContext) {
 		return nil, errors.New("unable to process with nil context")
@@ -105,7 +105,7 @@ func renderSuffix(templateContext engine.Context, secretPath string, item *bundl
 		return nil, fmt.Errorf("content or template property must be defined")
 	}
 
-	kv := map[string]interface{}{}
+	kv := map[string]any{}
 
 	if item.Template != "" {
 		payload, err := engine.RenderContextWithData(templateContext, item.Template, data)

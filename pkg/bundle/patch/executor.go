@@ -29,9 +29,12 @@ const (
 	packagedRemoved
 )
 
+// valuesKey is the template data key that exposes the values map to templates.
+const valuesKey = "Values"
+
 // -----------------------------------------------------------------------------
 
-func executeRule(ctx context.Context, r *bundlev1.PatchRule, p *bundlev1.Package, values map[string]interface{}) (ruleAction, error) {
+func executeRule(ctx context.Context, r *bundlev1.PatchRule, p *bundlev1.Package, values map[string]any) (ruleAction, error) {
 	// Check parameters
 	if r == nil {
 		return packageUnchanged, fmt.Errorf("cannot process nil rule")
@@ -70,7 +73,7 @@ func executeRule(ctx context.Context, r *bundlev1.PatchRule, p *bundlev1.Package
 }
 
 //nolint:gocyclo,funlen // to refactor
-func compileSelector(ctx context.Context, s *bundlev1.PatchSelector, values map[string]interface{}) (selector.Specification, error) {
+func compileSelector(ctx context.Context, s *bundlev1.PatchSelector, values map[string]any) (selector.Specification, error) {
 	// Check parameters
 	if s == nil {
 		return nil, fmt.Errorf("cannot process nil selector")
@@ -81,8 +84,8 @@ func compileSelector(ctx context.Context, s *bundlev1.PatchSelector, values map[
 		switch {
 		case s.MatchPath.Strict != "":
 			// Evaluation with template engine first
-			value, err := engine.Render(s.MatchPath.Strict, map[string]interface{}{
-				"Values": values,
+			value, err := engine.Render(s.MatchPath.Strict, map[string]any{
+				valuesKey: values,
 			})
 			if err != nil {
 				return nil, fmt.Errorf("unable to evaluate template before matchPath build: %w", err)
@@ -92,8 +95,8 @@ func compileSelector(ctx context.Context, s *bundlev1.PatchSelector, values map[
 			return selector.MatchPathStrict(value), nil
 		case s.MatchPath.Glob != "":
 			// Evaluation with template engine first
-			value, err := engine.Render(s.MatchPath.Glob, map[string]interface{}{
-				"Values": values,
+			value, err := engine.Render(s.MatchPath.Glob, map[string]any{
+				valuesKey: values,
 			})
 			if err != nil {
 				return nil, fmt.Errorf("unable to evaluate template before matchPath build: %w", err)
@@ -103,8 +106,8 @@ func compileSelector(ctx context.Context, s *bundlev1.PatchSelector, values map[
 			return selector.MatchPathGlob(value)
 		case s.MatchPath.Regex != "":
 			// Evaluation with template engine first
-			value, err := engine.Render(s.MatchPath.Regex, map[string]interface{}{
-				"Values": values,
+			value, err := engine.Render(s.MatchPath.Regex, map[string]any{
+				valuesKey: values,
 			})
 			if err != nil {
 				return nil, fmt.Errorf("unable to evaluate template before matchPath build: %w", err)
@@ -134,8 +137,8 @@ func compileSelector(ctx context.Context, s *bundlev1.PatchSelector, values map[
 		switch {
 		case s.MatchSecret.Strict != "":
 			// Evaluation with template engine first
-			value, err := engine.Render(s.MatchSecret.Strict, map[string]interface{}{
-				"Values": values,
+			value, err := engine.Render(s.MatchSecret.Strict, map[string]any{
+				valuesKey: values,
 			})
 			if err != nil {
 				return nil, fmt.Errorf("unable to evaluate template before matchSecret build: %w", err)
@@ -145,8 +148,8 @@ func compileSelector(ctx context.Context, s *bundlev1.PatchSelector, values map[
 			return selector.MatchSecretStrict(value), nil
 		case s.MatchSecret.Glob != "":
 			// Evaluation with template engine first
-			value, err := engine.Render(s.MatchSecret.Glob, map[string]interface{}{
-				"Values": values,
+			value, err := engine.Render(s.MatchSecret.Glob, map[string]any{
+				valuesKey: values,
 			})
 			if err != nil {
 				return nil, fmt.Errorf("unable to evaluate template before matchSecret build: %w", err)
@@ -156,8 +159,8 @@ func compileSelector(ctx context.Context, s *bundlev1.PatchSelector, values map[
 			return selector.MatchSecretGlob(value), nil
 		case s.MatchSecret.Regex != "":
 			// Evaluation with template engine first
-			value, err := engine.Render(s.MatchSecret.Regex, map[string]interface{}{
-				"Values": values,
+			value, err := engine.Render(s.MatchSecret.Regex, map[string]any{
+				valuesKey: values,
 			})
 			if err != nil {
 				return nil, fmt.Errorf("unable to evaluate template before matchSecret build: %w", err)
@@ -166,7 +169,7 @@ func compileSelector(ctx context.Context, s *bundlev1.PatchSelector, values map[
 			// Compile regexp
 			re, err := regexp.Compile(value)
 			if err != nil {
-				return nil, fmt.Errorf("unable to compile matchSecret regexp `%s`: %w", s.MatchPath.Regex, err)
+				return nil, fmt.Errorf("unable to compile matchSecret regexp `%s`: %w", s.MatchSecret.Regex, err)
 			}
 
 			// Return specification
@@ -203,7 +206,7 @@ func compileSelector(ctx context.Context, s *bundlev1.PatchSelector, values map[
 	return nil, fmt.Errorf("no supported selector specified")
 }
 
-func applyPackagePatch(pkg *bundlev1.Package, p *bundlev1.PatchPackage, values map[string]interface{}) error {
+func applyPackagePatch(pkg *bundlev1.Package, p *bundlev1.PatchPackage, values map[string]any) error {
 	// Check parameters
 	if pkg == nil {
 		return fmt.Errorf("cannot process nil package")
@@ -257,7 +260,7 @@ func applyPackagePatch(pkg *bundlev1.Package, p *bundlev1.PatchPackage, values m
 }
 
 //nolint:gocyclo // to refactor
-func applySecretPatch(secrets *bundlev1.SecretChain, op *bundlev1.PatchSecret, values map[string]interface{}) error {
+func applySecretPatch(secrets *bundlev1.SecretChain, op *bundlev1.PatchSecret, values map[string]any) error {
 	// Check parameters
 	if secrets == nil {
 		return fmt.Errorf("cannot process nil secrets")
@@ -289,8 +292,8 @@ func applySecretPatch(secrets *bundlev1.SecretChain, op *bundlev1.PatchSecret, v
 	// Check template
 	if op.Template != "" {
 		// Compile template
-		rendered, err := engine.Render(op.Template, map[string]interface{}{
-			"Values": values,
+		rendered, err := engine.Render(op.Template, map[string]any{
+			valuesKey: values,
 		})
 		if err != nil {
 			return fmt.Errorf("unable to compile secret template: %w", err)
@@ -334,7 +337,7 @@ func applySecretPatch(secrets *bundlev1.SecretChain, op *bundlev1.PatchSecret, v
 }
 
 //nolint:gocyclo // to refactor
-func applySecretKVPatch(kv []*bundlev1.KV, op *bundlev1.PatchOperation, values map[string]interface{}) ([]*bundlev1.KV, error) {
+func applySecretKVPatch(kv []*bundlev1.KV, op *bundlev1.PatchOperation, values map[string]any) ([]*bundlev1.KV, error) {
 	// Check parameters
 	if kv == nil {
 		return nil, fmt.Errorf("cannot process nil kv list")
@@ -539,7 +542,7 @@ func updateSecret(input []*bundlev1.KV, newSecrets map[string]string) ([]*bundle
 }
 
 //nolint:gocyclo // to refactor
-func applyMapOperations(input map[string]string, op *bundlev1.PatchOperation, values map[string]interface{}) error {
+func applyMapOperations(input map[string]string, op *bundlev1.PatchOperation, values map[string]any) error {
 	// Check parameters
 	if input == nil {
 		return fmt.Errorf("cannot process nil map")
@@ -607,21 +610,21 @@ func applyMapOperations(input map[string]string, op *bundlev1.PatchOperation, va
 	return nil
 }
 
-func precompileMap(input map[string]string, values map[string]interface{}) (map[string]string, error) {
+func precompileMap(input map[string]string, values map[string]any) (map[string]string, error) {
 	output := map[string]string{}
 
 	for k, v := range input {
 		// Compile key
-		key, err := engine.Render(k, map[string]interface{}{
-			"Values": values,
+		key, err := engine.Render(k, map[string]any{
+			valuesKey: values,
 		})
 		if err != nil {
 			return nil, fmt.Errorf("unable to compile key template `%s`: %w", k, err)
 		}
 
 		// Compile value
-		val, err := engine.Render(v, map[string]interface{}{
-			"Values": values,
+		val, err := engine.Render(v, map[string]any{
+			valuesKey: values,
 		})
 		if err != nil {
 			return nil, fmt.Errorf("unable to compile value template `%s`: %w", v, err)
@@ -637,16 +640,16 @@ func precompileMap(input map[string]string, values map[string]interface{}) (map[
 	return output, nil
 }
 
-func applyPackagePathPatch(path string, op *bundlev1.PatchPackagePath, values map[string]interface{}) (string, error) {
+func applyPackagePathPatch(path string, op *bundlev1.PatchPackagePath, values map[string]any) (string, error) {
 	// Check parameters
 	if op == nil {
 		return "", fmt.Errorf("cannot process nil operation")
 	}
 
 	// Apply template transformation
-	out, err := engine.Render(op.Template, map[string]interface{}{
-		"Values": values,
-		"Path":   path,
+	out, err := engine.Render(op.Template, map[string]any{
+		valuesKey: values,
+		"Path":    path,
 	})
 	if err != nil {
 		return "", fmt.Errorf("unable to execute package name template of `%s`: %w", path, err)

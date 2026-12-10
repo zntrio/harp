@@ -43,7 +43,7 @@ func (t *ObjectTask) Run(ctx context.Context) error {
 	}
 
 	// Decode as YAML any object
-	var source map[string]interface{}
+	var source map[string]any
 
 	switch {
 	case t.YAML:

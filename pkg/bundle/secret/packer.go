@@ -15,7 +15,7 @@ const (
 )
 
 // MustPack uses Pack but panic on error.
-func MustPack(value interface{}) []byte {
+func MustPack(value any) []byte {
 	out, err := Pack(value)
 	if err != nil {
 		panic(err)
@@ -24,7 +24,7 @@ func MustPack(value interface{}) []byte {
 }
 
 // Pack a secret value.
-func Pack(value interface{}) ([]byte, error) {
+func Pack(value any) ([]byte, error) {
 	// Encode the payload
 	payload, err := asn1.Marshal(value)
 	if err != nil {
@@ -53,7 +53,7 @@ func Pack(value interface{}) ([]byte, error) {
 }
 
 // Unpack a secret value.
-func Unpack(in []byte, out interface{}) error {
+func Unpack(in []byte, out any) error {
 	var raw asn1.RawValue
 
 	_, err := asn1.Unmarshal(in, &raw)

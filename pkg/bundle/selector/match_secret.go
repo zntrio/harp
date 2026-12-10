@@ -28,7 +28,7 @@ func MatchSecretRegex(regex *regexp.Regexp) Specification {
 
 // MatchSecretGlob returns a secret key matcher specification with glob query.
 func MatchSecretGlob(pattern string) Specification {
-	return &matchPath{
+	return &matchSecret{
 		g: glob.MustCompile(pattern),
 	}
 }
@@ -37,11 +37,11 @@ func MatchSecretGlob(pattern string) Specification {
 type matchSecret struct {
 	strict string
 	regex  *regexp.Regexp
-	g      glob.Glob
+	g      *glob.Pattern
 }
 
 // IsSatisfiedBy returns specification satisfaction status.
-func (s *matchSecret) IsSatisfiedBy(object interface{}) bool {
+func (s *matchSecret) IsSatisfiedBy(object any) bool {
 	match := false
 
 	// If object is a package

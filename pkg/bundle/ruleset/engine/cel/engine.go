@@ -10,8 +10,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/google/cel-go/cel"
-	celext "github.com/google/cel-go/ext"
+	"cel.dev/cel-go/cel"
+	celext "cel.dev/cel-go/ext"
 	bundlev1 "zntr.io/harp/v2/api/gen/go/harp/bundle/v1"
 	"zntr.io/harp/v2/pkg/bundle/ruleset/engine"
 	"zntr.io/harp/v2/pkg/bundle/ruleset/engine/cel/ext"
@@ -86,7 +86,7 @@ func (re *ruleEngine) EvaluatePackage(ctx context.Context, p *bundlev1.Package) 
 	// Apply evaluation (implicit AND between rules)
 	for _, exp := range re.ruleset {
 		// Evaluate using the bundle context
-		out, _, err := exp.Eval(map[string]interface{}{
+		out, _, err := exp.Eval(map[string]any{
 			"p": p,
 		})
 		if err != nil {

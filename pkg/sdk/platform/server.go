@@ -130,7 +130,7 @@ func Serve(ctx context.Context, srv *Server) error {
 	}
 
 	// Register graceful restart handler
-	upg.SetupGracefulRestart(ctx, group)
+	upg.SetupGracefulRestart(ctx, &group)
 
 	// Run goroutine group
 	return group.Run()

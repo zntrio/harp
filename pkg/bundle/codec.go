@@ -102,7 +102,7 @@ func Dump(w io.Writer, b *bundlev1.Bundle) error {
 }
 
 // Read a secret located at secretPath from the given bundle.
-func Read(b *bundlev1.Bundle, secretPath string) (map[string]interface{}, error) {
+func Read(b *bundlev1.Bundle, secretPath string) (map[string]any, error) {
 	// Check bundle
 	if b == nil {
 		return nil, fmt.Errorf("unable to process nil bundle")
@@ -124,10 +124,10 @@ func Read(b *bundlev1.Bundle, secretPath string) (map[string]interface{}, error)
 	}
 
 	// Transform secret value
-	result := map[string]interface{}{}
+	result := map[string]any{}
 	for _, s := range found.Secrets.Data {
 		// Unpack secret value
-		var obj interface{}
+		var obj any
 		if err := secret.Unpack(s.Value, &obj); err != nil {
 			return nil, fmt.Errorf("unable to unpack secret value for path %q: %w", secretPath, err)
 		}
@@ -163,9 +163,9 @@ func AsProtoJSON(w io.Writer, b *bundlev1.Bundle) error {
 
 	// Decode packed values
 	for _, p := range cloned.Packages {
-		for _, s := range p.Secrets.Data {
+		for _, s := range p.GetSecrets().GetData() {
 			// Unpack secret value
-			var data interface{}
+			var data any
 			if err := secret.Unpack(s.Value, &data); err != nil {
 				return fmt.Errorf("unable to unpack %q - %q secret value: %w", p.Name, s.Key, err)
 			}
@@ -206,11 +206,11 @@ func AsMap(b *bundlev1.Bundle) (KV, error) {
 	res := KV{}
 	for _, p := range b.Packages {
 		// Check if secret is locked
-		if p.Secrets.Locked != nil {
+		if locked := p.GetSecrets().GetLocked(); locked != nil {
 			// Encode value
 			res[p.Name] = KV{
 				"@type": packageEncryptedValueType,
-				"value": p.Secrets.Locked.Value,
+				"value": locked.Value,
 			}
 			continue
 		}

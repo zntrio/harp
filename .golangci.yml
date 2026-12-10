@@ -1,51 +1,66 @@
+version: "2"
+
 run:
   timeout: 5m
   tests: false
-  skip-files:
-    - "testing.go"
-    - ".*\\.pb\\.go"
-    - ".*\\.gen\\.go"
-
-linters-settings:
-  golint:
-    min-confidence: 0
-  goconst:
-    min-len: 5
-    min-occurrences: 4
-  misspell:
-    locale: US
 
 linters:
-  disable-all: true
+  default: none
   enable:
     - asciicheck
     - bodyclose
     - dogsled
     - errcheck
     - exhaustive
-    - exportloopref
     - goconst
     - gocritic
     - gocyclo
     - godot
-    - gofmt
-    - gofumpt
-    - goimports
-    - gomodguard
+    - gomodguard_v2
     - gosec
-    - gosimple
     - govet
     - ineffassign
     - misspell
     - nakedret
     - noctx
     - prealloc
-    - exportloopref
     - staticcheck
-    - unused
-    - stylecheck
-    - typecheck
     - unconvert
     - unparam
     - unused
     - whitespace
+  settings:
+    goconst:
+      min-len: 5
+      min-occurrences: 4
+    misspell:
+      locale: US
+  exclusions:
+    generated: lax
+    presets:
+      - comments
+      - common-false-positives
+      - legacy
+      - std-error-handling
+    paths:
+      - "testing.go"
+      - ".*\\.pb\\.go"
+      - ".*\\.gen\\.go"
+      - third_party$
+      - builtin$
+      - examples$
+
+formatters:
+  enable:
+    - gofmt
+    - gofumpt
+    - goimports
+  exclusions:
+    generated: lax
+    paths:
+      - "testing.go"
+      - ".*\\.pb\\.go"
+      - ".*\\.gen\\.go"
+      - third_party$
+      - builtin$
+      - examples$

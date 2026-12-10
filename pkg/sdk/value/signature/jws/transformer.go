@@ -9,61 +9,52 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/go-jose/go-jose/v3"
+	"github.com/lestrrat-go/jwx/v4/jwa"
+	"github.com/lestrrat-go/jwx/v4/jws"
 	"zntr.io/harp/v2/pkg/sdk/types"
 	"zntr.io/harp/v2/pkg/sdk/value/signature"
 )
 
 type jwsTransformer struct {
-	key jose.SigningKey
+	key any
+	alg jwa.SignatureAlgorithm
 }
 
 // -----------------------------------------------------------------------------
 
 func (d *jwsTransformer) To(ctx context.Context, input []byte) ([]byte, error) {
-	if types.IsNil(d.key.Key) {
+	if types.IsNil(d.key) {
 		return nil, fmt.Errorf("jws: signer key must not be nil")
 	}
 
-	opts := &jose.SignerOptions{}
+	var subopts []jws.WithKeySuboption
 
 	// If not deterministic add nonce in the protected header
 	if !signature.IsDeterministic(ctx) {
-		opts.NonceSource = &nonceSource{}
-	}
-
-	// Initialize a signer
-	signer, err := jose.NewSigner(d.key, opts)
-	if err != nil {
-		return nil, fmt.Errorf("jws: unable to initialize a signer: %w", err)
+		nonce, err := (&nonceSource{}).Nonce()
+		if err != nil {
+			return nil, fmt.Errorf("jws: unable to generate nonce: %w", err)
+		}
+		headers := jws.NewHeaders()
+		if err := headers.Set("nonce", nonce); err != nil {
+			return nil, fmt.Errorf("jws: unable to set nonce header: %w", err)
+		}
+		subopts = append(subopts, jws.WithProtectedHeaders(headers))
 	}
 
 	// Sign input
-	sig, err := signer.Sign(input)
+	out, err := jws.Sign(input, jws.WithKey(d.alg, d.key, subopts...))
 	if err != nil {
 		return nil, fmt.Errorf("jws: unable to sign the content: %w", err)
 	}
 
-	// Serialize content
-	out, errSerialization := sig.CompactSerialize()
-
-	if errSerialization != nil {
-		return nil, fmt.Errorf("jws: unable to serialize final payload: %w", errSerialization)
-	}
-
 	// No error
-	return []byte(out), nil
+	return out, nil
 }
 
 func (d *jwsTransformer) From(ctx context.Context, input []byte) ([]byte, error) {
-	// Parse the signed object
-	sig, err := jose.ParseSigned(string(input))
-	if err != nil {
-		return nil, fmt.Errorf("jws: unable to parse input: %w", err)
-	}
-
-	// Verify signature
-	payload, err := sig.Verify(d.key.Key)
+	// Verify signature (parse + verify is a single jwx call)
+	payload, err := jws.Verify(input, jws.WithKey(d.alg, d.key))
 	if err != nil {
 		return nil, fmt.Errorf("jws: unable to validate signature: %w", err)
 	}

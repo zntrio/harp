@@ -18,7 +18,7 @@ import (
 )
 
 type pasetoTransformer struct {
-	key interface{}
+	key any
 }
 
 // -----------------------------------------------------------------------------

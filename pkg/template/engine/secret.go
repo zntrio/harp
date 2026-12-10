@@ -10,11 +10,11 @@ import (
 )
 
 // SecretReaderFunc is a function to retrieve a secret from a given path.
-type SecretReaderFunc func(path string) (map[string]interface{}, error)
+type SecretReaderFunc func(path string) (map[string]any, error)
 
 // SecretReaders uses given secret reader funcs to resolve secret path.
-func SecretReaders(secretReaders []SecretReaderFunc) func(string) (map[string]interface{}, error) {
-	return func(secretPath string) (map[string]interface{}, error) {
+func SecretReaders(secretReaders []SecretReaderFunc) func(string) (map[string]any, error) {
+	return func(secretPath string) (map[string]any, error) {
 		// For all secret readers
 		for _, sr := range secretReaders {
 			value, err := sr(secretPath)

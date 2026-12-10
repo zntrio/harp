@@ -76,9 +76,8 @@ var allTLSVersions = map[uint16]struct{}{
 func ServerDefault() *tls.Config {
 	return &tls.Config{
 		// Avoid fallback to SSL protocols < TLS1.0
-		MinVersion:               tls.VersionTLS12,
-		PreferServerCipherSuites: true,
-		CipherSuites:             DefaultServerAcceptedCiphers,
+		MinVersion:   tls.VersionTLS12,
+		CipherSuites: DefaultServerAcceptedCiphers,
 	}
 }
 

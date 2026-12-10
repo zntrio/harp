@@ -22,7 +22,7 @@ import (
 type Parser struct{}
 
 // Unmarshal unmarshals HOCON files.
-func (i *Parser) Unmarshal(p []byte, v interface{}) error {
+func (i *Parser) Unmarshal(p []byte, v any) error {
 	// Parse HOCON configuration
 	rootCfg := configuration.ParseString(string(p), hoconIncludeCallback).Root()
 
@@ -45,11 +45,11 @@ func (i *Parser) Unmarshal(p []byte, v interface{}) error {
 
 // -----------------------------------------------------------------------------
 
-func visitNode(node *hocon.HoconValue) interface{} {
+func visitNode(node *hocon.HoconValue) any {
 	if node.IsArray() {
 		nodes := node.GetArray()
 
-		res := make([]interface{}, len(nodes))
+		res := make([]any, len(nodes))
 		for i, n := range nodes {
 			res[i] = visitNode(n)
 		}
@@ -60,7 +60,7 @@ func visitNode(node *hocon.HoconValue) interface{} {
 	if node.IsObject() {
 		obj := node.GetObject()
 
-		res := map[string]interface{}{}
+		res := map[string]any{}
 		keys := obj.GetKeys()
 		for _, k := range keys {
 			res[k] = visitNode(obj.GetKey(k))
@@ -102,7 +102,7 @@ func hoconIncludeCallback(filename string) *hocon.HoconRoot {
 			if node != nil {
 				root.Value().GetObject().Merge(node.Value().GetObject())
 				// merge substitutions
-				subs := make([]*hocon.HoconSubstitution, 0)
+				subs := make([]*hocon.HoconSubstitution, 0, len(root.Substitutions())+len(node.Substitutions()))
 				subs = append(subs, root.Substitutions()...)
 				subs = append(subs, node.Substitutions()...)
 				root = hocon.NewHoconRoot(root.Value(), subs...)

@@ -7,6 +7,7 @@ package identity
 import (
 	"bytes"
 	"crypto/rand"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -87,6 +88,38 @@ func TestCodec_New(t *testing.T) {
 		assert.Nil(t, id.Private)
 		assert.False(t, id.HasPrivateKey())
 	})
+
+	t.Run("valid - pqc", func(t *testing.T) {
+		id, _, err := New(bytes.NewBuffer(make([]byte, 64)), "security", key.PQC)
+		assert.NoError(t, err)
+		assert.NotNil(t, id)
+		assert.Equal(t, "harp.zntr.io/v2", id.APIVersion)
+		assert.Equal(t, "security", id.Description)
+		assert.Equal(t, "ContainerIdentity", id.Kind)
+		assert.True(t, strings.HasPrefix(id.Public, "v3.ipk."))
+		assert.True(t, strings.HasPrefix(id.Signing, "v3.spk."))
+		assert.Nil(t, id.Private)
+		assert.False(t, id.HasPrivateKey())
+
+		// The identity signature must cover the signing public key
+		assert.NoError(t, id.Verify())
+	})
+
+	t.Run("pqc - tampered signing key fails verification", func(t *testing.T) {
+		id, _, err := New(bytes.NewBuffer(make([]byte, 64)), "security", key.PQC)
+		assert.NoError(t, err)
+
+		// Flip the last character of the signing public key
+		tampered := []byte(id.Signing)
+		if tampered[len(tampered)-1] == 'A' {
+			tampered[len(tampered)-1] = 'B'
+		} else {
+			tampered[len(tampered)-1] = 'A'
+		}
+		id.Signing = string(tampered)
+
+		assert.Error(t, id.Verify())
+	})
 }
 
 func TestCodec_FromReader(t *testing.T) {
@@ -124,5 +157,14 @@ func TestCodec_FromReader(t *testing.T) {
 		id, err := FromReader(bytes.NewReader(v2SecurityIdentity))
 		assert.NoError(t, err)
 		assert.NotNil(t, id)
+	})
+}
+
+func FuzzFromReader(f *testing.F) {
+	// Making sure FromReader never panics
+	f.Add(publicOnly)
+	f.Fuzz(func(t *testing.T, in []byte) {
+		// Execute
+		FromReader(bytes.NewReader(in))
 	})
 }

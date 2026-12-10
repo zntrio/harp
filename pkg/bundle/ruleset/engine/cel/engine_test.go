@@ -69,7 +69,7 @@ func TestNew(t *testing.T) {
 	}
 }
 
-func mustPack(in interface{}) []byte {
+func mustPack(in any) []byte {
 	out, err := secret.Pack(in)
 	if err != nil {
 		panic(err)

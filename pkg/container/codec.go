@@ -19,6 +19,7 @@ import (
 	"zntr.io/harp/v2/pkg/container/seal"
 	v1 "zntr.io/harp/v2/pkg/container/seal/v1"
 	v2 "zntr.io/harp/v2/pkg/container/seal/v2"
+	v3 "zntr.io/harp/v2/pkg/container/seal/v3"
 	"zntr.io/harp/v2/pkg/sdk/types"
 )
 
@@ -147,6 +148,8 @@ func Unseal(container *containerv1.Container, identity *memguard.LockedBuffer, o
 	switch container.Headers.SealVersion {
 	case 2:
 		ss = v2.New()
+	case 3:
+		ss = v3.New()
 	default:
 		ss = v1.New()
 	}
@@ -199,6 +202,7 @@ func Seal(rand io.Reader, container *containerv1.Container, opts ...Option) (*co
 	// Validate peer public keys
 	hasV1 := false
 	hasV2 := false
+	hasV3 := false
 	for i, pub := range dopts.peersPublicKey {
 		switch {
 		case strings.HasPrefix(pub, "v1.sk."):
@@ -227,12 +231,32 @@ func Seal(rand io.Reader, container *containerv1.Container, opts ...Option) (*co
 
 			// Replace identity key by sealing key
 			dopts.peersPublicKey[i] = identityPublicKey.SealingKey()
+		case strings.HasPrefix(pub, "v3.sk."):
+			hasV3 = true
+		case strings.HasPrefix(pub, "v3.ipk."):
+			hasV3 = true
+
+			// Convert to sealing public key
+			identityPublicKey, err := key.FromString(pub)
+			if err != nil {
+				return nil, fmt.Errorf("unable to convert v3 identity public key %q: %w", pub, err)
+			}
+
+			// Replace identity key by sealing key
+			dopts.peersPublicKey[i] = identityPublicKey.SealingKey()
 		default:
 			return nil, fmt.Errorf("invalid key %q", pub)
 		}
 	}
-	if hasV1 && hasV2 {
-		return nil, errors.New("peer public keys are using mixed versions - use v1 or v2 keys")
+	// Count the sealing versions in use
+	versions := 0
+	for _, has := range []bool{hasV1, hasV2, hasV3} {
+		if has {
+			versions++
+		}
+	}
+	if versions > 1 {
+		return nil, errors.New("peer public keys are using mixed versions - use v1, v2 or v3 keys")
 	}
 
 	// Create sealing strategy instance
@@ -242,6 +266,8 @@ func Seal(rand io.Reader, container *containerv1.Container, opts ...Option) (*co
 		ss = v1.New()
 	case hasV2:
 		ss = v2.New()
+	case hasV3:
+		ss = v3.New()
 	default:
 		return nil, errors.New("unsupported sealing algorithm")
 	}

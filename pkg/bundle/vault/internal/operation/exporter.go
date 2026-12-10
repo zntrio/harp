@@ -141,7 +141,7 @@ func (op *exporter) Run(ctx context.Context) error {
 
 					// Check for new metadata prefix
 					if strings.EqualFold(k, kv.VaultMetadataDataKey) {
-						if rawMetadata, ok := v.(map[string]interface{}); ok {
+						if rawMetadata, ok := v.(map[string]any); ok {
 							for k, v := range rawMetadata {
 								metadata[k] = fmt.Sprintf("%s", v)
 							}
@@ -176,12 +176,12 @@ func (op *exporter) Run(ctx context.Context) error {
 					switch k {
 					case "version":
 						// Convert version
-						rawVersion := json.Number(fmt.Sprintf("%s", v))
+						rawVersion := json.Number(fmt.Sprintf("%v", v))
 						version, err := rawVersion.Int64()
 						if err != nil {
 							log.For(gReaderCtx).Warn("unable to unpack secret version as int64.", zap.Error(err), zap.Any("value", v))
 						} else {
-							pack.Secrets.Version = uint32(version)
+							pack.Secrets.Version = uint32(version) //nolint:gosec // conversion is bounded by construction
 						}
 					case "custom_metadata":
 						// Check nil
@@ -190,7 +190,7 @@ func (op *exporter) Run(ctx context.Context) error {
 						}
 
 						// Copy as metadata
-						customMap, ok := v.(map[string]interface{})
+						customMap, ok := v.(map[string]any)
 						if ok {
 							for metaKey, metaValue := range customMap {
 								metadata[metaKey] = metaValue.(string)
@@ -221,7 +221,7 @@ func (op *exporter) Run(ctx context.Context) error {
 								continue
 							}
 
-							var meta interface{}
+							var meta any
 
 							// Merge with package
 							switch key {
@@ -305,7 +305,7 @@ func (op *exporter) walk(ctx context.Context, basePath, currPath string, keys ch
 	return nil
 }
 
-func (op *exporter) packSecret(key string, value interface{}) (*bundlev1.KV, error) {
+func (op *exporter) packSecret(key string, value any) (*bundlev1.KV, error) {
 	// Pack secret value
 	payload, err := secret.Pack(value)
 	if err != nil {

@@ -36,7 +36,7 @@ var _ fs.FS = (*tarGzFs)(nil)
 func (gzfs *tarGzFs) Open(name string) (fs.File, error) {
 	// Shortcut if the file is '.'
 	if name == "." {
-		if gzfs.rootEntries == nil {
+		if gzfs.rootEntry == nil {
 			return &rootFile{}, nil
 		}
 		return &tarFile{
@@ -190,8 +190,8 @@ func (gzfs *tarGzFs) Sub(dir string) (fs.FS, error) {
 	// Copy files and remove directory prefix.
 	prefix := dir + "/"
 	for name, file := range gzfs.files {
-		if strings.HasPrefix(name, prefix) {
-			subfs.files[strings.TrimPrefix(name, prefix)] = file
+		if after, ok := strings.CutPrefix(name, prefix); ok {
+			subfs.files[after] = file
 		}
 	}
 

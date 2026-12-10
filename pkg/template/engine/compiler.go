@@ -14,7 +14,7 @@ import (
 // -----------------------------------------------------------------------------
 
 // Render compile and assemble attribute template to merge with values.
-func Render(input string, data interface{}) (content string, err error) {
+func Render(input string, data any) (content string, err error) {
 	// Check argument
 	defer func() {
 		if r := recover(); r != nil {
@@ -49,7 +49,7 @@ func RenderContext(templateContext Context, input string) (string, error) {
 }
 
 // RenderContextWithData compile and assemble attribute template to merge with values.
-func RenderContextWithData(templateContext Context, input string, data interface{}) (content string, err error) {
+func RenderContextWithData(templateContext Context, input string, data any) (content string, err error) {
 	// Check argument
 	defer func() {
 		if r := recover(); r != nil {
@@ -81,7 +81,7 @@ func RenderContextWithData(templateContext Context, input string, data interface
 
 	// Merge with values
 	var out bytes.Buffer
-	if err := t.Execute(&out, map[string]interface{}{
+	if err := t.Execute(&out, map[string]any{
 		"Data":   data,
 		"Values": templateContext.Values(),
 		"Files":  templateContext.Files(),

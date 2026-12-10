@@ -149,7 +149,7 @@ func Build(name, packageName, version string, opts ...BuildOption) func() error 
 		}
 		sort.Strings(linkerKeys)
 
-		var linkerArgs []string
+		linkerArgs := make([]string, 0, 2*len(linkerKeys)+3)
 		for _, k := range linkerKeys {
 			linkerArgs = append(linkerArgs, "-X", fmt.Sprintf("'%s=%s'", k, varsSetByLinker[k]))
 		}

@@ -15,8 +15,19 @@ import (
 	"zntr.io/harp/v2/pkg/kv"
 )
 
+// zkClient describes the ZooKeeper connection contract used by the driver.
+type zkClient interface {
+	Get(path string) ([]byte, *zk.Stat, error)
+	Set(path string, data []byte, version int32) (*zk.Stat, error)
+	Create(path string, data []byte, flags int32, acl []zk.ACL) (string, error)
+	Delete(path string, version int32) error
+	Exists(path string) (bool, *zk.Stat, error)
+	Children(path string) ([]string, *zk.Stat, error)
+	Close()
+}
+
 type zkDriver struct {
-	client *zk.Conn
+	client zkClient
 }
 
 func Store(client *zk.Conn) kv.Store {
@@ -41,7 +52,7 @@ func (d *zkDriver) Get(_ context.Context, key string) (*kv.Pair, error) {
 	return &kv.Pair{
 		Key:     key,
 		Value:   item,
-		Version: uint64(meta.Version),
+		Version: uint64(meta.Version), //nolint:gosec // conversion is bounded by construction
 	}, nil
 }
 
@@ -118,7 +129,7 @@ func (d *zkDriver) List(ctx context.Context, basePath string) ([]*kv.Pair, error
 		results = append(results, &kv.Pair{
 			Key:     item.Key,
 			Value:   item.Value,
-			Version: uint64(stat.Version),
+			Version: uint64(stat.Version), //nolint:gosec // conversion is bounded by construction
 		})
 	}
 

@@ -26,7 +26,7 @@ var toVaultCmd = func() *cobra.Command {
 	)
 
 	cmd := &cobra.Command{
-		Use:   "vault",
+		Use:   vaultLoader,
 		Short: "Push a secret container in Hashicorp Vault",
 		Run: func(cmd *cobra.Command, args []string) {
 			// Initialize logger and context

@@ -18,8 +18,7 @@ func Format() error {
 	color.Cyan("## Format everything")
 
 	for pth := range CollectedGoFiles {
-		args := []string{"-w"}
-		args = append(args, pth)
+		args := []string{"-w", pth}
 
 		if err := sh.RunV("gofumpt", args...); err != nil {
 			return err

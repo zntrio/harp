@@ -6,14 +6,13 @@
 package codec
 
 import (
+	"encoding/json"
 	"testing"
-
-	fuzz "github.com/google/gofuzz"
 )
 
 func TestToYAML(t *testing.T) {
 	type args struct {
-		v interface{}
+		v any
 	}
 	tests := []struct {
 		name string
@@ -39,7 +38,7 @@ func TestToYAML(t *testing.T) {
 		{
 			name: "non-serializable",
 			args: args{
-				v: map[string]interface{}{
+				v: map[string]any{
 					"key": make(chan string, 1),
 				},
 			},
@@ -57,7 +56,7 @@ func TestToYAML(t *testing.T) {
 
 func TestToTOML(t *testing.T) {
 	type args struct {
-		v interface{}
+		v any
 	}
 	tests := []struct {
 		name string
@@ -101,7 +100,7 @@ func TestToTOML(t *testing.T) {
 
 func TestToJSON(t *testing.T) {
 	type args struct {
-		v interface{}
+		v any
 	}
 	tests := []struct {
 		name string
@@ -127,7 +126,7 @@ func TestToJSON(t *testing.T) {
 		{
 			name: "non-serializable",
 			args: args{
-				v: map[string]interface{}{
+				v: map[string]any{
 					"key": make(chan string, 1),
 				},
 			},
@@ -145,62 +144,77 @@ func TestToJSON(t *testing.T) {
 
 // -----------------------------------------------------------------------------
 
-func TestToYAML_Fuzz(t *testing.T) {
+func FuzzToYAML(f *testing.F) {
 	// Making sure that it never panics
-	for i := 0; i < 50; i++ {
-		f := fuzz.New()
+	f.Add(42, "foo", []byte(`{"key": "value"}`))
+	f.Fuzz(func(t *testing.T, integer int, str string, mapB []byte) {
+		var m map[string]string
+		if err := json.Unmarshal(mapB, &m); err != nil {
+			return
+		}
 
 		// Prepare arguments
-		var input struct {
+		input := struct {
 			Integer int
 			String  string
 			Map     map[string]string
+		}{
+			Integer: integer,
+			String:  str,
+			Map:     m,
 		}
-
-		// Fuzz input
-		f.Fuzz(&input)
 
 		// Execute
 		ToYAML(input)
-	}
+	})
 }
 
-func TestToTOML_Fuzz(t *testing.T) {
+func FuzzToTOML(f *testing.F) {
 	// Making sure that it never panics
-	for i := 0; i < 50; i++ {
-		f := fuzz.New()
+	f.Add(42, "foo", []byte(`{"key": "value"}`))
+	f.Fuzz(func(t *testing.T, integer int, str string, mapB []byte) {
+		var m map[string]string
+		if err := json.Unmarshal(mapB, &m); err != nil {
+			return
+		}
 
 		// Prepare arguments
-		var input struct {
+		input := struct {
 			Integer int
 			String  string
 			Map     map[string]string
+		}{
+			Integer: integer,
+			String:  str,
+			Map:     m,
 		}
-
-		// Fuzz input
-		f.Fuzz(&input)
 
 		// Execute
 		ToTOML(input)
-	}
+	})
 }
 
-func TestToJSON_Fuzz(t *testing.T) {
+func FuzzToJSON(f *testing.F) {
 	// Making sure that it never panics
-	for i := 0; i < 50; i++ {
-		f := fuzz.New()
+	f.Add(42, "foo", []byte(`{"key": "value"}`))
+	f.Fuzz(func(t *testing.T, integer int, str string, mapB []byte) {
+		var m map[string]string
+		if err := json.Unmarshal(mapB, &m); err != nil {
+			return
+		}
 
 		// Prepare arguments
-		var input struct {
+		input := struct {
 			Integer int
 			String  string
 			Map     map[string]string
+		}{
+			Integer: integer,
+			String:  str,
+			Map:     m,
 		}
-
-		// Fuzz input
-		f.Fuzz(&input)
 
 		// Execute
 		ToJSON(input)
-	}
+	})
 }

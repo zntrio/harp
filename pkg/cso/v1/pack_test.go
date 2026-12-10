@@ -40,7 +40,7 @@ func TestCso_Pack(t *testing.T) {
 	testCases := []struct {
 		desc     string
 		path     string
-		value    interface{}
+		value    any
 		expected *csov1.Secret
 		wantErr  bool
 	}{
@@ -57,7 +57,7 @@ func TestCso_Pack(t *testing.T) {
 		{
 			desc: "Meta path",
 			path: "meta/cso/revision",
-			value: map[string]interface{}{
+			value: map[string]any{
 				"rev": "6",
 			},
 			wantErr: false,
@@ -73,7 +73,7 @@ func TestCso_Pack(t *testing.T) {
 		{
 			desc: "Infra path",
 			path: "infra/aws/security/us-east-1/rds/adminconsole/root_creds",
-			value: map[string]interface{}{
+			value: map[string]any{
 				"user":     "foo",
 				"password": "bar",
 			},
@@ -94,7 +94,7 @@ func TestCso_Pack(t *testing.T) {
 		{
 			desc: "Platform path",
 			path: "platform/dev/customer-1/us-east-1/adminconsole/database/creds",
-			value: map[string]interface{}{
+			value: map[string]any{
 				"user":     "foo",
 				"password": "bar",
 			},
@@ -115,7 +115,7 @@ func TestCso_Pack(t *testing.T) {
 		{
 			desc: "Product path",
 			path: "product/ece/v1.0.0/server/http/jwt_hmac",
-			value: map[string]interface{}{
+			value: map[string]any{
 				"user":     "foo",
 				"password": "bar",
 			},
@@ -135,7 +135,7 @@ func TestCso_Pack(t *testing.T) {
 		{
 			desc: "Application path",
 			path: "app/dev/customer-1/ece/v1.0.0/server/http/jwt_hmac",
-			value: map[string]interface{}{
+			value: map[string]any{
 				"user":     "foo",
 				"password": "bar",
 			},
@@ -157,7 +157,7 @@ func TestCso_Pack(t *testing.T) {
 		{
 			desc: "Artifact path",
 			path: "artifact/docker/sha256:fab2dded59dd0c2894dd9dbae71418f565be5bd0d8fd82365c16aec41c7e367f/attestations/snyk_report",
-			value: map[string]interface{}{
+			value: map[string]any{
 				"user":     "foo",
 				"password": "bar",
 			},

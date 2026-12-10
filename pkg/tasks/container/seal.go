@@ -18,6 +18,7 @@ import (
 	"zntr.io/harp/v2/pkg/container/seal"
 	sealv1 "zntr.io/harp/v2/pkg/container/seal/v1"
 	sealv2 "zntr.io/harp/v2/pkg/container/seal/v2"
+	sealv3 "zntr.io/harp/v2/pkg/container/seal/v3"
 	"zntr.io/harp/v2/pkg/sdk/types"
 	"zntr.io/harp/v2/pkg/tasks"
 )
@@ -94,6 +95,8 @@ func (t *SealTask) Run(ctx context.Context) error {
 			ss = sealv1.New()
 		case 2:
 			ss = sealv2.New()
+		case 3:
+			ss = sealv3.New()
 		default:
 			ss = sealv1.New()
 		}
@@ -153,7 +156,7 @@ func (t *SealTask) Run(ctx context.Context) error {
 
 		// Display as json
 		if t.JSONOutput {
-			if err := json.NewEncoder(outputWriter).Encode(map[string]interface{}{
+			if err := json.NewEncoder(outputWriter).Encode(map[string]any{
 				"container_key": containerKey,
 			}); err != nil {
 				return fmt.Errorf("unable to display as json: %w", err)

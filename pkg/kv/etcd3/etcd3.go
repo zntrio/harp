@@ -37,7 +37,7 @@ func Store(client *clientv3.Client) kv.Store {
 
 func (d *etcd3Driver) Get(ctx context.Context, key string) (*kv.Pair, error) {
 	// Retrieve key value
-	resp, err := d.client.KV.Get(ctx, d.normalize(key), clientv3.WithLimit(1))
+	resp, err := d.client.Get(ctx, d.normalize(key), clientv3.WithLimit(1))
 	if err != nil {
 		return nil, fmt.Errorf("etcd3: unable to retrieve %q key: %w", key, err)
 	}
@@ -57,7 +57,7 @@ func (d *etcd3Driver) Get(ctx context.Context, key string) (*kv.Pair, error) {
 	return &kv.Pair{
 		Key:     string(resp.Kvs[0].Key),
 		Value:   resp.Kvs[0].Value,
-		Version: uint64(resp.Kvs[0].Version),
+		Version: uint64(resp.Kvs[0].Version), //nolint:gosec // conversion is bounded by construction
 	}, nil
 }
 
@@ -137,7 +137,7 @@ func (d *etcd3Driver) List(ctx context.Context, basePath string) ([]*kv.Pair, er
 		log.For(ctx).Debug("etcd3: Get all keys", zap.String("key", basePath))
 
 		// Retrieve key value
-		resp, err := d.client.KV.Get(ctx, d.normalize(basePath), opts...)
+		resp, err := d.client.Get(ctx, d.normalize(basePath), opts...)
 		if err != nil {
 			return nil, fmt.Errorf("etcd3: unable to retrieve %q from base path: %w", basePath, err)
 		}
@@ -162,7 +162,7 @@ func (d *etcd3Driver) List(ctx context.Context, basePath string) ([]*kv.Pair, er
 			results = append(results, &kv.Pair{
 				Key:     string(item.Key),
 				Value:   item.Value,
-				Version: uint64(item.Version),
+				Version: uint64(item.Version), //nolint:gosec // conversion is bounded by construction
 			})
 		}
 

@@ -11,8 +11,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	fuzz "github.com/google/gofuzz"
 	"github.com/stretchr/testify/assert"
+	"google.golang.org/protobuf/proto"
 	bundlev1 "zntr.io/harp/v2/api/gen/go/harp/bundle/v1"
 )
 
@@ -259,41 +259,57 @@ func TestEvaluate(t *testing.T) {
 	}
 }
 
-func TestEvaluate_Fuzz(t *testing.T) {
-	// Making sure the descrption never panics
-	for i := 0; i < 500; i++ {
-		f := fuzz.New()
-
-		rs := bundlev1.RuleSet{
-			ApiVersion: "harp.zntr.io/v2",
-			Kind:       "RuleSet",
-			Meta:       &bundlev1.RuleSetMeta{},
-			Spec: &bundlev1.RuleSetSpec{
-				Rules: []*bundlev1.Rule{
-					{},
-				},
-			},
-		}
-		file := bundlev1.Bundle{
-			Packages: []*bundlev1.Package{
-				{
-					Name: "foo",
-					Secrets: &bundlev1.SecretChain{
-						Data: []*bundlev1.KV{
-							{
-								Key:   "k1",
-								Value: []byte("v1"),
-							},
+func FuzzEvaluate(f *testing.F) {
+	// Making sure Evaluate never panics
+	bundleSeed, err := proto.Marshal(&bundlev1.Bundle{
+		Packages: []*bundlev1.Package{
+			{
+				Name: "foo",
+				Secrets: &bundlev1.SecretChain{
+					Data: []*bundlev1.KV{
+						{
+							Key:   "k1",
+							Value: []byte("v1"),
 						},
 					},
 				},
 			},
+		},
+	})
+	if err != nil {
+		panic(err)
+	}
+
+	rsSeed, err := proto.Marshal(&bundlev1.RuleSet{
+		ApiVersion: "harp.zntr.io/v2",
+		Kind:       "RuleSet",
+		Meta:       &bundlev1.RuleSetMeta{},
+		Spec: &bundlev1.RuleSetSpec{
+			Rules: []*bundlev1.Rule{
+				{},
+			},
+		},
+	})
+	if err != nil {
+		panic(err)
+	}
+
+	f.Add(bundleSeed, rsSeed)
+	f.Fuzz(func(t *testing.T, bundleB, rsB []byte) {
+		var (
+			bundle bundlev1.Bundle
+			rs     bundlev1.RuleSet
+		)
+
+		// Prepare arguments
+		if err := proto.Unmarshal(bundleB, &bundle); err != nil {
+			return
+		}
+		if err := proto.Unmarshal(rsB, &rs); err != nil {
+			return
 		}
 
-		f.Fuzz(&rs)
-		f.Fuzz(&file)
-
 		// Execute
-		Evaluate(context.Background(), &file, &rs)
-	}
+		Evaluate(context.Background(), &bundle, &rs)
+	})
 }

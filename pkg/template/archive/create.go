@@ -56,7 +56,7 @@ func Create(fileSystem fs.FS, w io.Writer, opts ...CreateOption) error {
 	}
 
 	// Compile inclusion filters
-	includes := []glob.Glob{}
+	includes := []*glob.Pattern{}
 	for _, f := range dopts.includeGlobs {
 		// Try to compile glob filter.
 		filter, err := glob.Compile(f)
@@ -69,7 +69,7 @@ func Create(fileSystem fs.FS, w io.Writer, opts ...CreateOption) error {
 	}
 
 	// Compile explusion filters
-	excludes := []glob.Glob{}
+	excludes := []*glob.Pattern{}
 	for _, f := range dopts.excludeGlobs {
 		// Try to compile glob filter.
 		filter, err := glob.Compile(f)

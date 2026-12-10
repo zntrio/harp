@@ -110,7 +110,7 @@ func Test_KVV2_List(t *testing.T) {
 			prepare: func(logical *logical.MockLogical) {
 				logical.EXPECT().List("secrets/metadata/application/foo").Return(&vaultApi.Secret{
 					Data: SecretData{
-						"keys": []interface{}{},
+						"keys": []any{},
 					},
 				}, nil)
 			},
@@ -126,7 +126,7 @@ func Test_KVV2_List(t *testing.T) {
 			prepare: func(logical *logical.MockLogical) {
 				logical.EXPECT().List("secrets/metadata/application/foo").Return(&vaultApi.Secret{
 					Data: SecretData{
-						"keys": []interface{}{"secrets/application/foo/secret-1", "secrets/application/foo/secret-2"},
+						"keys": []any{"secrets/application/foo/secret-1", "secrets/application/foo/secret-2"},
 					},
 				}, nil)
 			},
@@ -228,7 +228,7 @@ func Test_KVV2_Read(t *testing.T) {
 			},
 			prepare: func(logical *logical.MockLogical) {
 				logical.EXPECT().Read("secrets/data/application/foo").Return(&vaultApi.Secret{
-					Data: map[string]interface{}{},
+					Data: map[string]any{},
 				}, nil)
 			},
 			wantErr: true,
@@ -241,7 +241,7 @@ func Test_KVV2_Read(t *testing.T) {
 			},
 			prepare: func(logical *logical.MockLogical) {
 				logical.EXPECT().Read("secrets/data/application/foo").Return(&vaultApi.Secret{
-					Data: map[string]interface{}{
+					Data: map[string]any{
 						"data": nil,
 					},
 				}, nil)
@@ -256,19 +256,19 @@ func Test_KVV2_Read(t *testing.T) {
 			},
 			prepare: func(logical *logical.MockLogical) {
 				logical.EXPECT().Read("secrets/data/application/foo").Return(&vaultApi.Secret{
-					Data: map[string]interface{}{
-						"data": map[string]interface{}{
+					Data: map[string]any{
+						"data": map[string]any{
 							"key": "value",
 						},
-						"metadata": map[string]interface{}{},
+						"metadata": map[string]any{},
 					},
 				}, nil)
 			},
 			wantErr: false,
-			wantData: map[string]interface{}{
+			wantData: map[string]any{
 				"key": "value",
 			},
-			wantMeta: map[string]interface{}{},
+			wantMeta: map[string]any{},
 		},
 	}
 	for _, tt := range tests {
@@ -305,7 +305,7 @@ func Test_KVV2_WriteData(t *testing.T) {
 	type args struct {
 		ctx  context.Context
 		path string
-		data map[string]interface{}
+		data map[string]any
 	}
 	tests := []struct {
 		name    string
@@ -374,7 +374,7 @@ func Test_KVV2_WriteData(t *testing.T) {
 
 func Test_KVV2_WriteWithMeta(t *testing.T) {
 	// Fixtures
-	tooManyKeysMeta := map[string]interface{}{}
+	tooManyKeysMeta := map[string]any{}
 	for i := 0; i <= CustomMetadataKeyLimit; i++ {
 		tooManyKeysMeta[fmt.Sprintf("key-%d", i)] = ""
 	}
@@ -382,8 +382,8 @@ func Test_KVV2_WriteWithMeta(t *testing.T) {
 	type args struct {
 		ctx  context.Context
 		path string
-		data map[string]interface{}
-		meta map[string]interface{}
+		data map[string]any
+		meta map[string]any
 	}
 	tests := []struct {
 		name    string
@@ -413,7 +413,7 @@ func Test_KVV2_WriteWithMeta(t *testing.T) {
 			args: args{
 				ctx:  context.Background(),
 				path: "application/foo",
-				meta: map[string]interface{}{
+				meta: map[string]any{
 					uniuri.NewLen(CustomMetadataKeySizeLimit + 1): "",
 				},
 			},
@@ -424,7 +424,7 @@ func Test_KVV2_WriteWithMeta(t *testing.T) {
 			args: args{
 				ctx:  context.Background(),
 				path: "application/foo",
-				meta: map[string]interface{}{
+				meta: map[string]any{
 					"test": make(chan struct{}),
 				},
 			},
@@ -435,7 +435,7 @@ func Test_KVV2_WriteWithMeta(t *testing.T) {
 			args: args{
 				ctx:  context.Background(),
 				path: "application/foo",
-				meta: map[string]interface{}{
+				meta: map[string]any{
 					"test": uniuri.NewLen(CustomMetadataValueSizeLimit + 1),
 				},
 			},
@@ -446,7 +446,7 @@ func Test_KVV2_WriteWithMeta(t *testing.T) {
 			args: args{
 				ctx:  context.Background(),
 				path: "application/foo",
-				meta: map[string]interface{}{
+				meta: map[string]any{
 					"environment": "test",
 				},
 			},
@@ -460,7 +460,7 @@ func Test_KVV2_WriteWithMeta(t *testing.T) {
 			args: args{
 				ctx:  context.Background(),
 				path: "application/foo",
-				meta: map[string]interface{}{
+				meta: map[string]any{
 					"environment": "test",
 				},
 			},
@@ -479,7 +479,7 @@ func Test_KVV2_WriteWithMeta(t *testing.T) {
 			args: args{
 				ctx:  context.Background(),
 				path: "application/foo",
-				meta: map[string]interface{}{
+				meta: map[string]any{
 					"environment": "test",
 				},
 			},

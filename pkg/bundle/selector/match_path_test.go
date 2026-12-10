@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"github.com/gobwas/glob"
-	fuzz "github.com/google/gofuzz"
 
 	bundlev1 "zntr.io/harp/v2/api/gen/go/harp/bundle/v1"
 )
@@ -19,10 +18,10 @@ func Test_matchPath_IsSatisfiedBy(t *testing.T) {
 	type fields struct {
 		strict string
 		regex  *regexp.Regexp
-		g      glob.Glob
+		g      *glob.Pattern
 	}
 	type args struct {
-		object interface{}
+		object any
 	}
 	tests := []struct {
 		name   string
@@ -149,27 +148,18 @@ func Test_matchPath_IsSatisfiedBy(t *testing.T) {
 	}
 }
 
-func Test_matchPath_IsSatisfiedBy_Fuzz(t *testing.T) {
+func Fuzz_matchPath_IsSatisfiedBy(f *testing.F) {
 	// Making sure the function never panics
-	for i := 0; i < 50; i++ {
-		f := fuzz.New()
-
+	f.Add("foo")
+	f.Fuzz(func(t *testing.T, strict string) {
 		// Prepare arguments
-		var (
-			strict string
-			re     *regexp.Regexp
-		)
-
-		f.Fuzz(&strict)
-		// f.Fuzz(&re)
-
-		// Execute
 		s := &matchPath{
 			strict: strict,
-			regex:  re,
 		}
+
+		// Execute
 		s.IsSatisfiedBy(&bundlev1.Package{
 			Name: "foo",
 		})
-	}
+	})
 }

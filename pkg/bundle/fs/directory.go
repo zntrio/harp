@@ -4,7 +4,6 @@
 // SPDX-License-Identifier: Apache-2.0 AND MIT
 
 //go:build go1.16
-// +build go1.16
 
 package fs
 
@@ -23,7 +22,7 @@ type directory struct {
 	name     string
 	perm     os.FileMode
 	modTime  time.Time
-	children map[string]interface{}
+	children map[string]any
 }
 
 // Compile time type assertion.
@@ -54,7 +53,7 @@ func (d *directory) ReadDir(n int) ([]fs.DirEntry, error) {
 	defer d.RUnlock()
 
 	// Retrieve children entry count
-	childrenNames := []string{}
+	childrenNames := make([]string, 0, len(d.children))
 	for entryName := range d.children {
 		childrenNames = append(childrenNames, entryName)
 	}

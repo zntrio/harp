@@ -7,26 +7,43 @@ package paseto
 
 import (
 	"context"
-	"encoding/json"
 	"reflect"
 	"testing"
 
-	"github.com/go-jose/go-jose/v3"
+	"github.com/lestrrat-go/jwx/v4/jwk"
 	"github.com/stretchr/testify/assert"
 )
 
-func mustDecodeJWK(input []byte) *jose.JSONWebKey {
-	var jwk jose.JSONWebKey
-	if err := json.Unmarshal(input, &jwk); err != nil {
+func mustDecodeJWK(input []byte) jwk.Key {
+	k, err := jwk.ParseKey(input)
+	if err != nil {
 		panic(err)
 	}
 
-	return &jwk
+	return k
+}
+
+func mustRawKey(k jwk.Key) any {
+	raw, err := jwk.Export[any](k)
+	if err != nil {
+		panic(err)
+	}
+
+	return raw
+}
+
+func mustPublicKey(k jwk.Key) any {
+	pub, err := k.PublicKey()
+	if err != nil {
+		panic(err)
+	}
+
+	return mustRawKey(pub)
 }
 
 func Test_pasetoTransformer_To(t *testing.T) {
 	type fields struct {
-		key interface{}
+		key any
 	}
 	type args struct {
 		ctx   context.Context
@@ -64,7 +81,7 @@ func Test_pasetoTransformer_To(t *testing.T) {
 		{
 			name: "public key",
 			fields: fields{
-				key: mustDecodeJWK(ed25519PrivateJWK).Public().Key,
+				key: mustPublicKey(mustDecodeJWK(ed25519PrivateJWK)),
 			},
 			args: args{
 				ctx:   context.Background(),
@@ -76,7 +93,7 @@ func Test_pasetoTransformer_To(t *testing.T) {
 		{
 			name: "valid - v4",
 			fields: fields{
-				key: mustDecodeJWK(ed25519PrivateJWK).Key,
+				key: mustRawKey(mustDecodeJWK(ed25519PrivateJWK)),
 			},
 			args: args{
 				ctx:   context.Background(),
@@ -88,7 +105,7 @@ func Test_pasetoTransformer_To(t *testing.T) {
 		{
 			name: "valid - v3",
 			fields: fields{
-				key: mustDecodeJWK(p384PrivateJWK).Key,
+				key: mustRawKey(mustDecodeJWK(p384PrivateJWK)),
 			},
 			args: args{
 				ctx:   context.Background(),
@@ -117,29 +134,26 @@ func Test_pasetoTransformer_To(t *testing.T) {
 
 func Test_pasetoTransformer_Roundtrip(t *testing.T) {
 	testcases := []struct {
-		name               string
-		privateKey         *jose.JSONWebKey
-		signatureAlgorithm jose.SignatureAlgorithm
+		name       string
+		privateKey jwk.Key
 	}{
 		{
-			name:               "ed25519",
-			privateKey:         mustDecodeJWK(ed25519PrivateJWK),
-			signatureAlgorithm: jose.EdDSA,
+			name:       "ed25519",
+			privateKey: mustDecodeJWK(ed25519PrivateJWK),
 		},
 		{
-			name:               "p384",
-			privateKey:         mustDecodeJWK(p384PrivateJWK),
-			signatureAlgorithm: jose.ES384,
+			name:       "p384",
+			privateKey: mustDecodeJWK(p384PrivateJWK),
 		},
 	}
 	for _, tt := range testcases {
 		t.Run(tt.name, func(t *testing.T) {
 			signer := &pasetoTransformer{
-				key: tt.privateKey.Key,
+				key: mustRawKey(tt.privateKey),
 			}
 
 			verifier := &pasetoTransformer{
-				key: tt.privateKey.Public().Key,
+				key: mustPublicKey(tt.privateKey),
 			}
 
 			// Prepare context

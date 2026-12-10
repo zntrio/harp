@@ -9,18 +9,17 @@ import (
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
-	fuzz "github.com/google/gofuzz"
 )
 
 func Test_Pack_Pack_Unpack(t *testing.T) {
 	testCases := []struct {
 		desc    string
-		in      interface{}
+		in      any
 		wantErr bool
 	}{
 		{
 			desc:    "empty struct",
-			in:      map[interface{}]interface{}{},
+			in:      map[any]any{},
 			wantErr: true,
 		},
 		{
@@ -48,7 +47,7 @@ func Test_Pack_Pack_Unpack(t *testing.T) {
 				return
 			}
 
-			var out interface{}
+			var out any
 			err = Unpack(got, &out)
 			// Assert results expectations
 			if (err != nil) != tC.wantErr {
@@ -67,20 +66,14 @@ func Test_Pack_Pack_Unpack(t *testing.T) {
 	}
 }
 
-func Test_UnPack_Fuzz(t *testing.T) {
-	// Making sure the descrption never panics
-	for i := 0; i < 100000; i++ {
-		f := fuzz.New()
-
-		var (
-			in  []byte
-			out struct{}
-		)
-
-		// Fuzz input
-		f.Fuzz(&in)
+func Fuzz_UnPack(f *testing.F) {
+	// Making sure Unpack never panics
+	f.Add(MustPack("foo"))
+	f.Fuzz(func(t *testing.T, in []byte) {
+		// Prepare arguments
+		var out struct{}
 
 		// Execute
 		Unpack(in, &out)
-	}
+	})
 }

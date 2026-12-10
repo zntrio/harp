@@ -14,11 +14,11 @@ import (
 
 func TestFlatten(t *testing.T) {
 	cases := []struct {
-		Input  map[string]interface{}
+		Input  map[string]any
 		Output map[string]bundle.KV
 	}{
 		{
-			Input: map[string]interface{}{
+			Input: map[string]any{
 				"app": bundle.KV{
 					"database": bundle.KV{
 						"user":     "app-12345679",
@@ -77,5 +77,88 @@ func TestFlatten(t *testing.T) {
 				actual,
 				tc.Output)
 		}
+	}
+}
+
+func TestFlatten_Types(t *testing.T) {
+	input := map[string]any{
+		"bool_true":  true,
+		"bool_false": false,
+		"float":      1.5,
+		"str":        "hello",
+	}
+	actual := Flatten(input)
+
+	// Top-level keys (no separator) land in the "." package.
+	if actual["."]["bool_true"] != "true" {
+		t.Fatalf("unexpected bool_true: %v", actual["."]["bool_true"])
+	}
+	if actual["."]["bool_false"] != "false" {
+		t.Fatalf("unexpected bool_false: %v", actual["."]["bool_false"])
+	}
+	if actual["."]["str"] != "hello" {
+		t.Fatalf("unexpected str: %v", actual["."]["str"])
+	}
+	if _, ok := actual["."]["float"]; !ok {
+		t.Fatal("expected float to be flattened")
+	}
+}
+
+func TestFlatten_IgnoreBranches(t *testing.T) {
+	input := map[string]any{
+		"ch":  make(chan int),
+		"fn":  func() {},
+		"cpx": complex(1, 2),
+	}
+	// Ignored kinds produce no entries; the call must not panic.
+	actual := Flatten(input)
+	if len(actual) != 0 {
+		t.Fatalf("expected an empty map, got %v", actual)
+	}
+}
+
+func TestFlatten_NonStringKeyPanics(t *testing.T) {
+	input := map[string]any{
+		"bad": map[int]string{1: "one"},
+	}
+	defer func() {
+		if r := recover(); r == nil {
+			t.Fatal("expected a panic for a non-string map key")
+		}
+	}()
+	Flatten(input)
+}
+
+func TestExpand_DirectValues(t *testing.T) {
+	m := bundle.KV{"flag": "true", "off": "false", "name": "hello"}
+
+	if got := Expand(m, "flag"); got != true {
+		t.Fatalf("Expand(flag) = %v, want true", got)
+	}
+	if got := Expand(m, "off"); got != false {
+		t.Fatalf("Expand(off) = %v, want false", got)
+	}
+	if got := Expand(m, "name"); got != "hello" {
+		t.Fatalf("Expand(name) = %v, want hello", got)
+	}
+	if got := Expand(m, "missing"); got != nil {
+		t.Fatalf("Expand(missing) = %v, want nil", got)
+	}
+}
+
+func TestExpand_Prefix(t *testing.T) {
+	m := bundle.KV{
+		"app/database/user":     "test",
+		"app/database/password": "pw",
+	}
+	want := bundle.KV{
+		"database": bundle.KV{
+			"user":     "test",
+			"password": "pw",
+		},
+	}
+	got := Expand(m, "app")
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("Expand(app) = %#v, want %#v", got, want)
 	}
 }

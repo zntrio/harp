@@ -13,7 +13,7 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
-	fuzz "github.com/google/gofuzz"
+	"google.golang.org/protobuf/proto"
 
 	containerv1 "zntr.io/harp/v2/api/gen/go/harp/container/v1"
 )
@@ -177,36 +177,37 @@ func TestLoad(t *testing.T) {
 
 // -----------------------------------------------------------------------------
 
-func Test_Load_Fuzz(t *testing.T) {
+func Fuzz_Load(f *testing.F) {
 	// Making sure the function never panics
-	for i := 0; i < 50000; i++ {
-		f := fuzz.New()
-
-		// Prepare arguments
-		var (
-			raw []byte
-		)
-
-		f.Fuzz(&raw)
-
-		// Execute
-		Load(bytes.NewReader(raw))
+	var buf bytes.Buffer
+	if err := Dump(&buf, &containerv1.Container{Raw: []byte{0x00, 0x00}}); err != nil {
+		panic(err)
 	}
+
+	f.Add(buf.Bytes())
+	f.Fuzz(func(t *testing.T, in []byte) {
+		// Execute
+		Load(bytes.NewReader(in))
+	})
 }
 
-func Test_Dump_Fuzz(t *testing.T) {
+func Fuzz_Dump(f *testing.F) {
 	// Making sure the function never panics
-	for i := 0; i < 50000; i++ {
-		f := fuzz.New()
+	seed, err := proto.Marshal(&containerv1.Container{Raw: []byte{0x00, 0x00}})
+	if err != nil {
+		panic(err)
+	}
+
+	f.Add(seed)
+	f.Fuzz(func(t *testing.T, in []byte) {
+		var input containerv1.Container
 
 		// Prepare arguments
-		var (
-			input containerv1.Container
-		)
-
-		f.Fuzz(&input)
+		if err := proto.Unmarshal(in, &input); err != nil {
+			return
+		}
 
 		// Execute
 		Dump(io.Discard, &input)
-	}
+	})
 }

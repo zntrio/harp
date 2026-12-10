@@ -133,6 +133,16 @@ func TestIdentityTask_Run(t *testing.T) {
 			},
 			wantErr: false,
 		},
+		{
+			name: "valid - pqc",
+			fields: fields{
+				OutputWriter: cmdutil.DiscardWriter(),
+				Description:  "test",
+				Transformer:  identity.Transformer(),
+				Version:      PQCIdentity,
+			},
+			wantErr: false,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

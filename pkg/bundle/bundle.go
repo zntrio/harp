@@ -118,14 +118,14 @@ func Paths(b *bundlev1.Bundle) ([]string, error) {
 }
 
 // SecretReader is used by template engine to resolve secret from secret container.
-func SecretReader(b *bundlev1.Bundle) func(path string) (map[string]interface{}, error) {
-	return func(secretPath string) (map[string]interface{}, error) {
+func SecretReader(b *bundlev1.Bundle) func(path string) (map[string]any, error) {
+	return func(secretPath string) (map[string]any, error) {
 		return Read(b, secretPath)
 	}
 }
 
 // -----------------------------------------------------------------------------.
-func updateAnnotations(obj interface{}, m map[string]string, key, value string) {
+func updateAnnotations(obj any, m map[string]string, key, value string) {
 	// Check allocation
 	if m == nil {
 		m = map[string]string{}
@@ -148,7 +148,7 @@ func updateAnnotations(obj interface{}, m map[string]string, key, value string) 
 	}
 }
 
-func updateLabels(obj interface{}, m map[string]string, key, value string) {
+func updateLabels(obj any, m map[string]string, key, value string) {
 	// Check allocation
 	if m == nil {
 		m = map[string]string{}

@@ -52,11 +52,11 @@ func MatchPathGlob(pattern string) (Specification, error) {
 type matchPath struct {
 	strict string
 	regex  *regexp.Regexp
-	g      glob.Glob
+	g      *glob.Pattern
 }
 
 // IsSatisfiedBy returns specification satisfaction status.
-func (s *matchPath) IsSatisfiedBy(object interface{}) bool {
+func (s *matchPath) IsSatisfiedBy(object any) bool {
 	// If object is a package
 	if p, ok := object.(*bundlev1.Package); ok {
 		switch {

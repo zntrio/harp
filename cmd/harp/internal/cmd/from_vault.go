@@ -13,6 +13,10 @@ import (
 	"zntr.io/harp/v2/pkg/tasks/from"
 )
 
+// vaultLoader is the name of the Vault secret loader, also used as the
+// from/to command name.
+const vaultLoader = "vault"
+
 // -----------------------------------------------------------------------------
 
 var fromVaultCmd = func() *cobra.Command {
@@ -28,7 +32,7 @@ var fromVaultCmd = func() *cobra.Command {
 	)
 
 	cmd := &cobra.Command{
-		Use:   "vault",
+		Use:   vaultLoader,
 		Short: "Pull a list of Vault K/V paths as a secret container",
 		Run: func(cmd *cobra.Command, args []string) {
 			// Initialize logger and context

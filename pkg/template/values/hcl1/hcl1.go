@@ -15,7 +15,7 @@ import (
 type Parser struct{}
 
 // Unmarshal unmarshals TF and HCL files.
-func (s *Parser) Unmarshal(p []byte, v interface{}) error {
+func (s *Parser) Unmarshal(p []byte, v any) error {
 	if err := hcl.Unmarshal(p, v); err != nil {
 		return fmt.Errorf("unmarshal hcl: %w", err)
 	}

@@ -10,11 +10,11 @@ import (
 	"fmt"
 	"reflect"
 
+	"cel.dev/cel-go/cel"
+	"cel.dev/cel-go/common/types"
+	"cel.dev/cel-go/common/types/ref"
 	validation "github.com/go-ozzo/ozzo-validation/v4"
 	"github.com/go-ozzo/ozzo-validation/v4/is"
-	"github.com/google/cel-go/cel"
-	"github.com/google/cel-go/common/types"
-	"github.com/google/cel-go/common/types/ref"
 	bundlev1 "zntr.io/harp/v2/api/gen/go/harp/bundle/v1"
 	"zntr.io/harp/v2/pkg/bundle/secret"
 )
@@ -75,7 +75,7 @@ func (secretLib) ProgramOptions() []cel.ProgramOption {
 
 func celValidatorBuilder(rules ...validation.Rule) func(ref.Val) ref.Val {
 	return func(lhs ref.Val) ref.Val {
-		x, _ := lhs.ConvertToNative(reflect.TypeOf(&bundlev1.KV{}))
+		x, _ := lhs.ConvertToNative(reflect.TypeFor[*bundlev1.KV]())
 		p, ok := x.(*bundlev1.KV)
 		if !ok {
 			return types.Bool(false)
@@ -100,13 +100,20 @@ var _ validation.Rule = (*jsonValidator)(nil)
 
 type jsonValidator struct{}
 
-func (v *jsonValidator) Validate(in interface{}) error {
+func (v *jsonValidator) Validate(in any) error {
 	// Process input
-	if data, ok := in.([]byte); ok {
+	switch data := in.(type) {
+	case []byte:
 		if !json.Valid(data) {
 			return fmt.Errorf("invalid JSON payload")
 		}
+	case string:
+		if !json.Valid([]byte(data)) {
+			return fmt.Errorf("invalid JSON payload")
+		}
+	default:
+		return fmt.Errorf("unable to validate JSON for %T type", in)
 	}
 
-	return fmt.Errorf("unable to validate JSON for %T type", in)
+	return nil
 }

@@ -20,7 +20,7 @@ import (
 )
 
 // Keypair generates crypto keys according to given key type.
-func Keypair(keyType string) (interface{}, error) {
+func Keypair(keyType string) (any, error) {
 	// Generate crypto materials
 	pub, priv, err := generateKeyPair(keyType)
 	if err != nil {
@@ -29,8 +29,8 @@ func Keypair(keyType string) (interface{}, error) {
 
 	// No error
 	return struct {
-		Private interface{}
-		Public  interface{}
+		Private any
+		Public  any
 	}{
 		Private: priv,
 		Public:  pub,
@@ -40,7 +40,7 @@ func Keypair(keyType string) (interface{}, error) {
 // -----------------------------------------------------------------------------
 
 //nolint:gocyclo // To refactor
-func generateKeyPair(keyType string) (publicKey, privateKey interface{}, err error) {
+func generateKeyPair(keyType string) (publicKey, privateKey any, err error) {
 	switch keyType {
 	case "rsa", "rsa:normal", "rsa:2048":
 		key, err := rsa.GenerateKey(rand.Reader, 2048)

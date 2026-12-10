@@ -7,11 +7,11 @@ package jws
 
 import (
 	"context"
-	"encoding/json"
 	"reflect"
 	"testing"
 
-	"github.com/go-jose/go-jose/v3"
+	"github.com/lestrrat-go/jwx/v4/jwa"
+	"github.com/lestrrat-go/jwx/v4/jwk"
 	"github.com/stretchr/testify/assert"
 
 	"zntr.io/harp/v2/pkg/sdk/value/signature"
@@ -86,19 +86,29 @@ var ed25519PrivateJWK = []byte(`{
     "x": "K5i0d37-eRk8-EPwo2bpcmM-HGmzLiqRtWnk7oR3FCs"
 }`)
 
-func mustDecodeJWK(input []byte) *jose.JSONWebKey {
-	var jwk jose.JSONWebKey
-	if err := json.Unmarshal(input, &jwk); err != nil {
+func mustDecodeJWK(input []byte) jwk.Key {
+	k, err := jwk.ParseKey(input)
+	if err != nil {
 		panic(err)
 	}
 
-	return &jwk
+	return k
+}
+
+func mustPublicKey(k jwk.Key) jwk.Key {
+	pub, err := k.PublicKey()
+	if err != nil {
+		panic(err)
+	}
+
+	return pub
 }
 
 // -----------------------------------------------------------------------------.
 func Test_jwsTransformer_To(t *testing.T) {
 	type fields struct {
-		key jose.SigningKey
+		key any
+		alg jwa.SignatureAlgorithm
 	}
 	type args struct {
 		ctx   context.Context
@@ -118,28 +128,22 @@ func Test_jwsTransformer_To(t *testing.T) {
 		{
 			name: "nil key",
 			fields: fields{
-				key: jose.SigningKey{
-					Key: nil,
-				},
+				key: nil,
 			},
 			wantErr: true,
 		},
 		{
 			name: "nil key",
 			fields: fields{
-				key: jose.SigningKey{
-					Key: nil,
-				},
+				key: nil,
 			},
 			wantErr: true,
 		},
 		{
 			name: "invalid key",
 			fields: fields{
-				key: jose.SigningKey{
-					Key:       &jose.JSONWebKey{},
-					Algorithm: jose.RS256,
-				},
+				key: mustDecodeJWK(p256PrivateJWK),
+				alg: jwa.RS256(),
 			},
 			args: args{
 				ctx:   context.Background(),
@@ -150,10 +154,8 @@ func Test_jwsTransformer_To(t *testing.T) {
 		{
 			name: "public key",
 			fields: fields{
-				key: jose.SigningKey{
-					Key:       mustDecodeJWK(ed25519PrivateJWK).Public(),
-					Algorithm: jose.RS256,
-				},
+				key: mustPublicKey(mustDecodeJWK(ed25519PrivateJWK)),
+				alg: jwa.RS256(),
 			},
 			args: args{
 				ctx:   context.Background(),
@@ -165,12 +167,8 @@ func Test_jwsTransformer_To(t *testing.T) {
 		{
 			name: "valid - HS256",
 			fields: fields{
-				key: jose.SigningKey{
-					Key: &jose.JSONWebKey{
-						Key: []byte("scye7sLSvuw9pB9bfkqZNoQ01CzjCtFhg64QcqQ60JU"),
-					},
-					Algorithm: jose.HS256,
-				},
+				key: []byte("scye7sLSvuw9pB9bfkqZNoQ01CzjCtFhg64QcqQ60JU"),
+				alg: jwa.HS256(),
 			},
 			args: args{
 				ctx:   signature.WithDetermisticSignature(context.Background(), true),
@@ -182,12 +180,8 @@ func Test_jwsTransformer_To(t *testing.T) {
 		{
 			name: "valid - HS384",
 			fields: fields{
-				key: jose.SigningKey{
-					Key: &jose.JSONWebKey{
-						Key: []byte("ZO-sssUGsRpYzgTLHH7SHL410d7S0ekSaJudOun8k3s-kM_9GUqr3BCpbZfAK1rk"),
-					},
-					Algorithm: jose.HS384,
-				},
+				key: []byte("ZO-sssUGsRpYzgTLHH7SHL410d7S0ekSaJudOun8k3s-kM_9GUqr3BCpbZfAK1rk"),
+				alg: jwa.HS384(),
 			},
 			args: args{
 				ctx:   signature.WithDetermisticSignature(context.Background(), true),
@@ -199,12 +193,8 @@ func Test_jwsTransformer_To(t *testing.T) {
 		{
 			name: "valid - HS512",
 			fields: fields{
-				key: jose.SigningKey{
-					Key: &jose.JSONWebKey{
-						Key: []byte("Wgl6uSlvowSnVQhR0bkJ3uun-IJiJn0o3CfwOcH0IgTVHiBBgVSF4z2KVWW6RATGWjx5zjCk6FUtq9Jx-eoXvw"),
-					},
-					Algorithm: jose.HS512,
-				},
+				key: []byte("Wgl6uSlvowSnVQhR0bkJ3uun-IJiJn0o3CfwOcH0IgTVHiBBgVSF4z2KVWW6RATGWjx5zjCk6FUtq9Jx-eoXvw"),
+				alg: jwa.HS512(),
 			},
 			args: args{
 				ctx:   signature.WithDetermisticSignature(context.Background(), true),
@@ -216,10 +206,8 @@ func Test_jwsTransformer_To(t *testing.T) {
 		{
 			name: "valid - RS256",
 			fields: fields{
-				key: jose.SigningKey{
-					Key:       mustDecodeJWK(rsa2048PrivateJWK),
-					Algorithm: jose.RS256,
-				},
+				key: mustDecodeJWK(rsa2048PrivateJWK),
+				alg: jwa.RS256(),
 			},
 			args: args{
 				ctx:   signature.WithDetermisticSignature(context.Background(), true),
@@ -231,10 +219,8 @@ func Test_jwsTransformer_To(t *testing.T) {
 		{
 			name: "valid - RS384",
 			fields: fields{
-				key: jose.SigningKey{
-					Key:       mustDecodeJWK(rsa3072PrivateJWK),
-					Algorithm: jose.RS384,
-				},
+				key: mustDecodeJWK(rsa3072PrivateJWK),
+				alg: jwa.RS384(),
 			},
 			args: args{
 				ctx:   signature.WithDetermisticSignature(context.Background(), true),
@@ -246,10 +232,8 @@ func Test_jwsTransformer_To(t *testing.T) {
 		{
 			name: "valid - RS512",
 			fields: fields{
-				key: jose.SigningKey{
-					Key:       mustDecodeJWK(rsa4096PrivateJWK),
-					Algorithm: jose.RS512,
-				},
+				key: mustDecodeJWK(rsa4096PrivateJWK),
+				alg: jwa.RS512(),
 			},
 			args: args{
 				ctx:   signature.WithDetermisticSignature(context.Background(), true),
@@ -261,10 +245,8 @@ func Test_jwsTransformer_To(t *testing.T) {
 		{
 			name: "valid - EdDSA",
 			fields: fields{
-				key: jose.SigningKey{
-					Key:       mustDecodeJWK(ed25519PrivateJWK),
-					Algorithm: jose.EdDSA,
-				},
+				key: mustDecodeJWK(ed25519PrivateJWK),
+				alg: jwa.EdDSA(),
 			},
 			args: args{
 				ctx:   signature.WithDetermisticSignature(context.Background(), true),
@@ -278,6 +260,7 @@ func Test_jwsTransformer_To(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			d := &jwsTransformer{
 				key: tt.fields.key,
+				alg: tt.fields.alg,
 			}
 			got, err := d.To(tt.args.ctx, tt.args.input)
 			if (err != nil) != tt.wantErr {
@@ -294,74 +277,70 @@ func Test_jwsTransformer_To(t *testing.T) {
 func Test_jwsTransformer_Roundtrip(t *testing.T) {
 	testcases := []struct {
 		name               string
-		privateKey         *jose.JSONWebKey
-		signatureAlgorithm jose.SignatureAlgorithm
+		privateKey         jwk.Key
+		signatureAlgorithm jwa.SignatureAlgorithm
 	}{
 		{
 			name:               "ed25519",
 			privateKey:         mustDecodeJWK(ed25519PrivateJWK),
-			signatureAlgorithm: jose.EdDSA,
+			signatureAlgorithm: jwa.EdDSA(),
 		},
 		{
 			name:               "p256",
 			privateKey:         mustDecodeJWK(p256PrivateJWK),
-			signatureAlgorithm: jose.ES256,
+			signatureAlgorithm: jwa.ES256(),
 		},
 		{
 			name:               "p384",
 			privateKey:         mustDecodeJWK(p384PrivateJWK),
-			signatureAlgorithm: jose.ES384,
+			signatureAlgorithm: jwa.ES384(),
 		},
 		{
 			name:               "p521",
 			privateKey:         mustDecodeJWK(p521PrivateJWK),
-			signatureAlgorithm: jose.ES512,
+			signatureAlgorithm: jwa.ES512(),
 		},
 		{
 			name:               "rsa2048 - rs256",
 			privateKey:         mustDecodeJWK(rsa2048PrivateJWK),
-			signatureAlgorithm: jose.RS256,
+			signatureAlgorithm: jwa.RS256(),
 		},
 		{
 			name:               "rsa3072 - rs384",
 			privateKey:         mustDecodeJWK(rsa3072PrivateJWK),
-			signatureAlgorithm: jose.RS384,
+			signatureAlgorithm: jwa.RS384(),
 		},
 		{
 			name:               "rsa4096 - rs512",
 			privateKey:         mustDecodeJWK(rsa4096PrivateJWK),
-			signatureAlgorithm: jose.RS512,
+			signatureAlgorithm: jwa.RS512(),
 		},
 		{
 			name:               "rsa2048 - ps256",
 			privateKey:         mustDecodeJWK(rsa2048PrivateJWK),
-			signatureAlgorithm: jose.PS256,
+			signatureAlgorithm: jwa.PS256(),
 		},
 		{
 			name:               "rsa3072 - ps384",
 			privateKey:         mustDecodeJWK(rsa3072PrivateJWK),
-			signatureAlgorithm: jose.PS384,
+			signatureAlgorithm: jwa.PS384(),
 		},
 		{
 			name:               "rsa4096 - ps512",
 			privateKey:         mustDecodeJWK(rsa4096PrivateJWK),
-			signatureAlgorithm: jose.PS512,
+			signatureAlgorithm: jwa.PS512(),
 		},
 	}
 	for _, tt := range testcases {
 		t.Run(tt.name, func(t *testing.T) {
 			signer := &jwsTransformer{
-				key: jose.SigningKey{
-					Algorithm: tt.signatureAlgorithm,
-					Key:       tt.privateKey,
-				},
+				key: tt.privateKey,
+				alg: tt.signatureAlgorithm,
 			}
 
 			verifier := &jwsTransformer{
-				key: jose.SigningKey{
-					Algorithm: tt.signatureAlgorithm,
-					Key:       tt.privateKey.Public(),
-				},
+				key: mustPublicKey(tt.privateKey),
+				alg: tt.signatureAlgorithm,
 			}
 
 			// Prepare context
