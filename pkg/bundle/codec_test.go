@@ -7,10 +7,12 @@ package bundle
 
 import (
 	"bytes"
+	"io"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
+	"google.golang.org/protobuf/proto"
 
 	bundlev1 "zntr.io/harp/v2/api/gen/go/harp/bundle/v1"
 	"zntr.io/harp/v2/pkg/bundle/secret"
@@ -242,4 +244,132 @@ func Test_Bundle_JSONDumpLoad(t *testing.T) {
 			}
 		})
 	}
+}
+
+func FuzzLoad(f *testing.F) {
+	// Making sure Load never panics
+	seed, err := proto.Marshal(&bundlev1.Bundle{
+		Packages: []*bundlev1.Package{
+			{
+				Name: "application/test",
+			},
+		},
+	})
+	if err != nil {
+		panic(err)
+	}
+
+	f.Add(seed)
+	f.Fuzz(func(t *testing.T, in []byte) {
+		// Execute
+		Load(bytes.NewReader(in))
+	})
+}
+
+func FuzzDump(f *testing.F) {
+	// Making sure Dump never panics
+	seed, err := proto.Marshal(&bundlev1.Bundle{
+		Packages: []*bundlev1.Package{
+			{
+				Name: "application/test",
+			},
+		},
+	})
+	if err != nil {
+		panic(err)
+	}
+
+	f.Add(seed)
+	f.Fuzz(func(t *testing.T, in []byte) {
+		var b bundlev1.Bundle
+
+		// Prepare arguments
+		if err := proto.Unmarshal(in, &b); err != nil {
+			return
+		}
+
+		// Execute
+		Dump(io.Discard, &b)
+	})
+}
+
+func FuzzRead(f *testing.F) {
+	// Making sure Read never panics
+	seed, err := proto.Marshal(&bundlev1.Bundle{
+		Packages: []*bundlev1.Package{
+			{
+				Name: "application/test",
+			},
+		},
+	})
+	if err != nil {
+		panic(err)
+	}
+
+	f.Add(seed, "pkg/app")
+	f.Fuzz(func(t *testing.T, in []byte, path string) {
+		var b bundlev1.Bundle
+
+		// Prepare arguments
+		if err := proto.Unmarshal(in, &b); err != nil {
+			return
+		}
+
+		// Execute
+		Read(&b, path)
+	})
+}
+
+func FuzzAsProtoJSON(f *testing.F) {
+	// Making sure AsProtoJSON never panics
+	seed, err := proto.Marshal(&bundlev1.Bundle{
+		Packages: []*bundlev1.Package{
+			{
+				Name: "application/test",
+			},
+		},
+	})
+	if err != nil {
+		panic(err)
+	}
+
+	f.Add(seed)
+	f.Fuzz(func(t *testing.T, in []byte) {
+		var b bundlev1.Bundle
+
+		// Prepare arguments
+		if err := proto.Unmarshal(in, &b); err != nil {
+			return
+		}
+
+		// Execute
+		AsProtoJSON(io.Discard, &b)
+	})
+}
+
+func FuzzAsMap(f *testing.F) {
+	// Making sure AsMap never panics
+	seed, err := proto.Marshal(&bundlev1.Bundle{
+		Packages: []*bundlev1.Package{
+			{
+				Name: "application/test",
+			},
+		},
+	})
+	if err != nil {
+		panic(err)
+	}
+
+	f.Add(seed)
+	f.Fuzz(func(t *testing.T, in []byte) {
+		var b bundlev1.Bundle
+
+		// Prepare arguments
+		if err := proto.Unmarshal(in, &b); err != nil {
+			return
+		}
+
+		// Execute
+		AsMap(&b)
+	})
 }

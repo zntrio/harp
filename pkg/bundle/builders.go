@@ -43,7 +43,7 @@ func FromDump(r io.Reader) (*bundlev1.Bundle, error) {
 	for _, p := range b.Packages {
 		for _, s := range p.Secrets.Data {
 			// Decode json encoded value
-			var data interface{}
+			var data any
 			if errJSON := json.Unmarshal(s.Value, &data); errJSON != nil {
 				return nil, fmt.Errorf("unable to decode %q - %q secret value as json: %w", p.Name, s.Key, errJSON)
 			}

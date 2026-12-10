@@ -13,7 +13,7 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
-	fuzz "github.com/google/gofuzz"
+	"google.golang.org/protobuf/proto"
 
 	bundlev1 "zntr.io/harp/v2/api/gen/go/harp/bundle/v1"
 )
@@ -168,51 +168,67 @@ func TestChecksum(t *testing.T) {
 	}
 }
 
-func TestApply_Fuzz(t *testing.T) {
-	// Making sure the descrption never panics
-	for i := 0; i < 500; i++ {
-		f := fuzz.New()
+func FuzzApply(f *testing.F) {
+	// Making sure Apply never panics
+	values := map[string]any{}
 
-		// Prepare arguments
-		values := map[string]interface{}{}
-		spec := &bundlev1.Patch{
-			ApiVersion: "harp.zntr.io/v2",
-			Kind:       "BundlePatch",
-			Meta: &bundlev1.PatchMeta{
-				Name: "test-patch",
-			},
-			Spec: &bundlev1.PatchSpec{
-				Executor: &bundlev1.PatchExecutor{},
-				Rules: []*bundlev1.PatchRule{
-					{
-						Package:  &bundlev1.PatchPackage{},
-						Selector: &bundlev1.PatchSelector{},
-					},
+	specSeed, err := proto.Marshal(&bundlev1.Patch{
+		ApiVersion: "harp.zntr.io/v2",
+		Kind:       "BundlePatch",
+		Meta: &bundlev1.PatchMeta{
+			Name: "test-patch",
+		},
+		Spec: &bundlev1.PatchSpec{
+			Executor: &bundlev1.PatchExecutor{},
+			Rules: []*bundlev1.PatchRule{
+				{
+					Package:  &bundlev1.PatchPackage{},
+					Selector: &bundlev1.PatchSelector{},
 				},
 			},
-		}
-		file := bundlev1.Bundle{
-			Packages: []*bundlev1.Package{
-				{
-					Name: "foo",
-					Secrets: &bundlev1.SecretChain{
-						Data: []*bundlev1.KV{
-							{
-								Key:   "k1",
-								Value: []byte("v1"),
-							},
+		},
+	})
+	if err != nil {
+		panic(err)
+	}
+
+	bundleSeed, err := proto.Marshal(&bundlev1.Bundle{
+		Packages: []*bundlev1.Package{
+			{
+				Name: "foo",
+				Secrets: &bundlev1.SecretChain{
+					Data: []*bundlev1.KV{
+						{
+							Key:   "k1",
+							Value: []byte("v1"),
 						},
 					},
 				},
 			},
+		},
+	})
+	if err != nil {
+		panic(err)
+	}
+
+	f.Add(specSeed, bundleSeed)
+	f.Fuzz(func(t *testing.T, specB, bundleB []byte) {
+		var (
+			spec   bundlev1.Patch
+			bundle bundlev1.Bundle
+		)
+
+		// Prepare arguments
+		if err := proto.Unmarshal(specB, &spec); err != nil {
+			return
+		}
+		if err := proto.Unmarshal(bundleB, &bundle); err != nil {
+			return
 		}
 
-		f.Fuzz(&spec)
-		f.Fuzz(&file)
-
 		// Execute
-		Apply(context.Background(), spec, &file, values)
-	}
+		Apply(context.Background(), &spec, &bundle, values)
+	})
 }
 
 func mustLoadPatch(filePath string) *bundlev1.Patch {
@@ -233,7 +249,7 @@ func TestApply(t *testing.T) {
 	type args struct {
 		spec    *bundlev1.Patch
 		b       *bundlev1.Bundle
-		values  map[string]interface{}
+		values  map[string]any
 		options []OptionFunc
 	}
 	tests := []struct {
@@ -251,7 +267,7 @@ func TestApply(t *testing.T) {
 			args: args{
 				spec:   mustLoadPatch("../../../test/fixtures/patch/valid/path-cleaner.yaml"),
 				b:      &bundlev1.Bundle{},
-				values: map[string]interface{}{},
+				values: map[string]any{},
 			},
 			wantErr: false,
 			want: &bundlev1.Bundle{
@@ -272,7 +288,7 @@ func TestApply(t *testing.T) {
 						},
 					},
 				},
-				values: map[string]interface{}{},
+				values: map[string]any{},
 			},
 			wantErr: false,
 			want: &bundlev1.Bundle{
@@ -308,7 +324,7 @@ func TestApply(t *testing.T) {
 						},
 					},
 				},
-				values: map[string]interface{}{},
+				values: map[string]any{},
 			},
 			wantErr: false,
 			want: &bundlev1.Bundle{
@@ -344,7 +360,7 @@ func TestApply(t *testing.T) {
 						},
 					},
 				},
-				values: map[string]interface{}{},
+				values: map[string]any{},
 			},
 			wantErr: false,
 			want: &bundlev1.Bundle{
@@ -372,7 +388,7 @@ func TestApply(t *testing.T) {
 						},
 					},
 				},
-				values: map[string]interface{}{},
+				values: map[string]any{},
 			},
 			wantErr: false,
 			want: &bundlev1.Bundle{
@@ -404,7 +420,7 @@ func TestApply(t *testing.T) {
 						},
 					},
 				},
-				values: map[string]interface{}{},
+				values: map[string]any{},
 			},
 			wantErr: false,
 			want: &bundlev1.Bundle{
@@ -436,7 +452,7 @@ func TestApply(t *testing.T) {
 						},
 					},
 				},
-				values: map[string]interface{}{},
+				values: map[string]any{},
 			},
 			wantErr: false,
 			want: &bundlev1.Bundle{
@@ -498,7 +514,7 @@ func TestApply(t *testing.T) {
 						},
 					},
 				},
-				values: map[string]interface{}{},
+				values: map[string]any{},
 				options: []OptionFunc{
 					WithStopAtRuleIndex(1),
 				},
@@ -543,7 +559,7 @@ func TestApply(t *testing.T) {
 						},
 					},
 				},
-				values: map[string]interface{}{},
+				values: map[string]any{},
 				options: []OptionFunc{
 					WithStopAtRuleID("another-package"),
 				},
@@ -588,7 +604,7 @@ func TestApply(t *testing.T) {
 						},
 					},
 				},
-				values: map[string]interface{}{},
+				values: map[string]any{},
 				options: []OptionFunc{
 					WithIgnoreRuleIndexes(0),
 				},
@@ -633,7 +649,7 @@ func TestApply(t *testing.T) {
 						},
 					},
 				},
-				values: map[string]interface{}{},
+				values: map[string]any{},
 				options: []OptionFunc{
 					WithIgnoreRuleIDs("another-package"),
 				},

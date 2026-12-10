@@ -7,51 +7,40 @@ package vault
 
 import (
 	"testing"
-
-	fuzz "github.com/google/gofuzz"
 )
 
-func TestWithExcludePath_Fuzz(t *testing.T) {
+func FuzzWithExcludePath(f *testing.F) {
 	// Making sure the function never panics
-	for i := 0; i < 50; i++ {
-		f := fuzz.New()
-
+	f.Add("application/test")
+	f.Fuzz(func(t *testing.T, value string) {
 		// Prepare arguments
-		var value string
-		f.Fuzz(&value)
+		opts := &options{}
 
 		// Execute
-		opts := &options{}
 		WithExcludePath(value)(opts)
-	}
+	})
 }
 
-func TestWithIncludePath_Fuzz(t *testing.T) {
+func FuzzWithIncludePath(f *testing.F) {
 	// Making sure the function never panics
-	for i := 0; i < 50; i++ {
-		f := fuzz.New()
-
+	f.Add("application/test")
+	f.Fuzz(func(t *testing.T, value string) {
 		// Prepare arguments
-		var value string
-		f.Fuzz(&value)
+		opts := &options{}
 
 		// Execute
-		opts := &options{}
 		WithIncludePath(value)(opts)
-	}
+	})
 }
 
-func TestWithPrefix_Fuzz(t *testing.T) {
+func FuzzWithPrefix(f *testing.F) {
 	// Making sure the function never panics
-	for i := 0; i < 50; i++ {
-		f := fuzz.New()
-
+	f.Add("application/test")
+	f.Fuzz(func(t *testing.T, value string) {
 		// Prepare arguments
-		var value string
-		f.Fuzz(&value)
+		opts := &options{}
 
 		// Execute
-		opts := &options{}
 		WithPrefix(value)(opts)
-	}
+	})
 }

@@ -4,7 +4,6 @@
 // SPDX-License-Identifier: Apache-2.0 AND MIT
 
 //go:build go1.16
-// +build go1.16
 
 package fs
 
@@ -12,7 +11,7 @@ import (
 	"io/fs"
 	"testing"
 
-	fuzz "github.com/google/gofuzz"
+	"google.golang.org/protobuf/proto"
 
 	bundlev1 "zntr.io/harp/v2/api/gen/go/harp/bundle/v1"
 )
@@ -71,21 +70,25 @@ func TestFromBundle(t *testing.T) {
 	}
 }
 
-func TestFromBundle_Fuzz(t *testing.T) {
-	// Making sure the descrption never panics
-	for i := 0; i < 50; i++ {
-		f := fuzz.New()
+func FuzzFromBundle(f *testing.F) {
+	// Making sure FromBundle never panics
+	seed, err := proto.Marshal(testBundle)
+	if err != nil {
+		panic(err)
+	}
 
-		var (
-			src bundlev1.Bundle
-		)
+	f.Add(seed)
+	f.Fuzz(func(t *testing.T, in []byte) {
+		var src bundlev1.Bundle
 
 		// Prepare arguments
-		f.Fuzz(&src)
+		if err := proto.Unmarshal(in, &src); err != nil {
+			return
+		}
 
 		// Execute
 		FromBundle(&src)
-	}
+	})
 }
 
 func mustFromBundle(b *bundlev1.Bundle) BundleFS {
@@ -170,23 +173,14 @@ func Test_bundleFs_Open(t *testing.T) {
 	}
 }
 
-func Test_bundleFs_Open_Fuzz(t *testing.T) {
+func Fuzz_bundleFs_Open(f *testing.F) {
 	bfs, _ := FromBundle(testBundle)
 
-	// Making sure the descrption never panics
-	for i := 0; i < 50; i++ {
-		f := fuzz.New()
-
-		var (
-			name string
-		)
-
-		// Prepare arguments
-		f.Fuzz(&name)
-
+	f.Add("application/test")
+	f.Fuzz(func(t *testing.T, name string) {
 		// Execute
 		bfs.Open(name)
-	}
+	})
 }
 
 func Test_bundleFs_ReadDir(t *testing.T) {
@@ -250,23 +244,14 @@ func Test_bundleFs_ReadDir(t *testing.T) {
 	}
 }
 
-func Test_bundleFs_ReadDir_Fuzz(t *testing.T) {
+func Fuzz_bundleFs_ReadDir(f *testing.F) {
 	bfs, _ := FromBundle(testBundle)
 
-	// Making sure the descrption never panics
-	for i := 0; i < 50; i++ {
-		f := fuzz.New()
-
-		var (
-			name string
-		)
-
-		// Prepare arguments
-		f.Fuzz(&name)
-
+	f.Add("application/test")
+	f.Fuzz(func(t *testing.T, name string) {
 		// Execute
 		bfs.ReadDir(name)
-	}
+	})
 }
 
 func Test_bundleFs_ReadFile(t *testing.T) {
@@ -331,23 +316,14 @@ func Test_bundleFs_ReadFile(t *testing.T) {
 	}
 }
 
-func Test_bundleFs_ReadFile_Fuzz(t *testing.T) {
+func Fuzz_bundleFs_ReadFile(f *testing.F) {
 	bfs, _ := FromBundle(testBundle)
 
-	// Making sure the descrption never panics
-	for i := 0; i < 50; i++ {
-		f := fuzz.New()
-
-		var (
-			name string
-		)
-
-		// Prepare arguments
-		f.Fuzz(&name)
-
+	f.Add("application/test")
+	f.Fuzz(func(t *testing.T, name string) {
 		// Execute
 		bfs.ReadFile(name)
-	}
+	})
 }
 
 func Test_bundleFs_Stat(t *testing.T) {
@@ -410,21 +386,12 @@ func Test_bundleFs_Stat(t *testing.T) {
 	}
 }
 
-func Test_bundleFs_Stat_Fuzz(t *testing.T) {
+func Fuzz_bundleFs_Stat(f *testing.F) {
 	bfs, _ := FromBundle(testBundle)
 
-	// Making sure the descrption never panics
-	for i := 0; i < 50; i++ {
-		f := fuzz.New()
-
-		var (
-			name string
-		)
-
-		// Prepare arguments
-		f.Fuzz(&name)
-
+	f.Add("application/test")
+	f.Fuzz(func(t *testing.T, name string) {
 		// Execute
 		bfs.Stat(name)
-	}
+	})
 }

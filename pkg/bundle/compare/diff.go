@@ -22,6 +22,8 @@ const (
 	Remove string = "remove"
 	// Replace describes an operation to replace content of the target path object.
 	Replace string = "replace"
+	// secretType describes the type of operations that manipulate secrets.
+	secretType string = "secret"
 )
 
 // OpLog represents operation log calculate from bundle differences.
@@ -91,7 +93,7 @@ func Diff(src, dst *bundlev1.Bundle) ([]DiffItem, error) {
 
 				diffs = append(diffs, DiffItem{
 					Operation: Add,
-					Type:      "secret",
+					Type:      secretType,
 					Path:      fmt.Sprintf("%s#%s", dstPkg.Name, s.Key),
 					Value:     data,
 				})
@@ -137,7 +139,7 @@ func Diff(src, dst *bundlev1.Bundle) ([]DiffItem, error) {
 
 				diffs = append(diffs, DiffItem{
 					Operation: Add,
-					Type:      "secret",
+					Type:      secretType,
 					Path:      fmt.Sprintf("%s#%s", dp.Name, ds.Key),
 					Value:     data,
 				})
@@ -159,7 +161,7 @@ func Diff(src, dst *bundlev1.Bundle) ([]DiffItem, error) {
 
 				diffs = append(diffs, DiffItem{
 					Operation: Replace,
-					Type:      "secret",
+					Type:      secretType,
 					Path:      fmt.Sprintf("%s#%s", dp.Name, ds.Key),
 					Value:     data,
 				})
@@ -171,7 +173,7 @@ func Diff(src, dst *bundlev1.Bundle) ([]DiffItem, error) {
 			if _, ok := dstSecretIndex[k]; !ok {
 				diffs = append(diffs, DiffItem{
 					Operation: Remove,
-					Type:      "secret",
+					Type:      secretType,
 					Path:      fmt.Sprintf("%s#%s", dp.Name, k),
 				})
 			}

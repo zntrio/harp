@@ -32,5 +32,5 @@ func Parse(r io.Reader, filename, format string) (*Config, error) {
 	}
 
 	var config Config
-	return &config, hclsimple.Decode("config.hcl", src, nil, &config)
+	return &config, hclsimple.Decode("config."+format, src, nil, &config)
 }

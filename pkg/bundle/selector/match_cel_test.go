@@ -16,7 +16,7 @@ func Test_matchCel_IsSatisfiedBy(t *testing.T) {
 		expressions []string
 	}
 	type args struct {
-		object interface{}
+		object any
 	}
 	tests := []struct {
 		name    string

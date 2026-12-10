@@ -11,7 +11,8 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/open-policy-agent/opa/rego"
+	"github.com/open-policy-agent/opa/v1/ast"
+	"github.com/open-policy-agent/opa/v1/rego"
 	bundlev1 "zntr.io/harp/v2/api/gen/go/harp/bundle/v1"
 	"zntr.io/harp/v2/pkg/bundle/ruleset/engine"
 )
@@ -31,6 +32,7 @@ func New(ctx context.Context, r io.Reader) (engine.PackageLinter, error) {
 	query, err := rego.New(
 		rego.Query("data.harp.compliant"),
 		rego.Module("harp.rego", string(policy)),
+		rego.SetRegoVersion(ast.RegoV0),
 	).PrepareForEval(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("unable to prepare for eval: %w", err)

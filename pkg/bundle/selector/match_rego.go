@@ -10,7 +10,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/open-policy-agent/opa/rego"
+	"github.com/open-policy-agent/opa/v1/ast"
+	"github.com/open-policy-agent/opa/v1/rego"
 	"go.uber.org/zap"
 	bundlev1 "zntr.io/harp/v2/api/gen/go/harp/bundle/v1"
 	"zntr.io/harp/v2/pkg/sdk/log"
@@ -22,6 +23,7 @@ func MatchRego(ctx context.Context, policy string) (Specification, error) {
 	query, err := rego.New(
 		rego.Query("data.harp.matched"),
 		rego.Module("harp.rego", policy),
+		rego.SetRegoVersion(ast.RegoV0),
 	).PrepareForEval(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("unable to prepare for eval: %w", err)
@@ -40,7 +42,7 @@ type regoMatcher struct {
 }
 
 // IsSatisfiedBy returns specification satisfaction status.
-func (s *regoMatcher) IsSatisfiedBy(object interface{}) bool {
+func (s *regoMatcher) IsSatisfiedBy(object any) bool {
 	// If object is a package
 	if p, ok := object.(*bundlev1.Package); ok {
 		// Evaluate filter compliance
@@ -58,7 +60,7 @@ func (s *regoMatcher) IsSatisfiedBy(object interface{}) bool {
 
 // -----------------------------------------------------------------------------
 
-func (s *regoMatcher) regoEvaluate(ctx context.Context, query rego.PreparedEvalQuery, input interface{}) (bool, error) {
+func (s *regoMatcher) regoEvaluate(ctx context.Context, query rego.PreparedEvalQuery, input any) (bool, error) {
 	// Evaluate the package with the policy
 	results, err := query.Eval(ctx, rego.EvalInput(input))
 	if err != nil {

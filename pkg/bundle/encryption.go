@@ -53,9 +53,9 @@ func PartialLock(ctx context.Context, b *bundlev1.Bundle, transformerMap map[str
 		}
 
 		// Convert secret as a map
-		secrets := map[string]interface{}{}
+		secrets := map[string]any{}
 		for _, s := range p.Secrets.Data {
-			var out interface{}
+			var out any
 			if err := secret.Unpack(s.Value, &out); err != nil {
 				return fmt.Errorf("unable to load secret value, corrupted bundle: %w", err)
 			}
@@ -103,9 +103,9 @@ func Lock(ctx context.Context, b *bundlev1.Bundle, transformer value.Transformer
 	// For each packages
 	for _, p := range b.Packages {
 		// Convert secret as a map
-		secrets := map[string]interface{}{}
+		secrets := map[string]any{}
 		for _, s := range p.Secrets.Data {
-			var out interface{}
+			var out any
 			if err := secret.Unpack(s.Value, &out); err != nil {
 				return fmt.Errorf("unable to load secret value, corrupted bundle: %w", err)
 			}
@@ -186,7 +186,7 @@ func UnLock(ctx context.Context, b *bundlev1.Bundle, transformers []value.Transf
 		}
 
 		// Unpack secrets
-		raw := map[string]interface{}{}
+		raw := map[string]any{}
 		if err := json.Unmarshal(out, &raw); err != nil {
 			return fmt.Errorf("unable to unpack locked secret: %w", err)
 		}

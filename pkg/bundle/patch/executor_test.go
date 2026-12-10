@@ -9,210 +9,177 @@ import (
 	"context"
 	"testing"
 
-	fuzz "github.com/google/gofuzz"
+	"google.golang.org/protobuf/proto"
 
 	bundlev1 "zntr.io/harp/v2/api/gen/go/harp/bundle/v1"
 )
 
-func Test_executeRule_Fuzz(t *testing.T) {
-	// Making sure the executeRule never panics
-	for i := 0; i < 50; i++ {
-		f := fuzz.New()
-
-		// Prepare arguments
-		values := map[string]interface{}{}
-		spec := &bundlev1.Patch{
-			ApiVersion: "harp.zntr.io/v2",
-			Kind:       "BundlePatch",
-			Meta: &bundlev1.PatchMeta{
-				Name: "test-patch",
-			},
-			Spec: &bundlev1.PatchSpec{
-				Rules: []*bundlev1.PatchRule{
-					{
-						Package:  &bundlev1.PatchPackage{},
-						Selector: &bundlev1.PatchSelector{},
-					},
-				},
-			},
-		}
-		p := bundlev1.Package{
-			Name: "foo",
-			Secrets: &bundlev1.SecretChain{
-				Data: []*bundlev1.KV{
-					{
-						Key:   "k1",
-						Value: []byte("v1"),
-					},
-				},
-			},
-		}
-
-		var patchName string
-
-		f.Fuzz(&patchName)
-		f.Fuzz(&spec.Spec.Rules[0])
-
-		// Execute
-		executeRule(context.Background(), spec.Spec.Rules[0], &p, values)
-	}
-}
-
-func Test_compileSelector_Fuzz(t *testing.T) {
-	// Making sure the compileSelector never panics
-	for i := 0; i < 50; i++ {
-		f := fuzz.New()
-
-		// Prepare arguments
-		values := map[string]interface{}{}
-		spec := &bundlev1.Patch{
-			ApiVersion: "harp.zntr.io/v2",
-			Kind:       "BundlePatch",
-			Meta: &bundlev1.PatchMeta{
-				Name: "test-patch",
-			},
-			Spec: &bundlev1.PatchSpec{
-				Rules: []*bundlev1.PatchRule{
-					{
-						Package:  &bundlev1.PatchPackage{},
-						Selector: &bundlev1.PatchSelector{},
-					},
-				},
-			},
-		}
-
-		f.Fuzz(&spec.Spec.Rules[0].Selector)
-
-		// Execute
-		compileSelector(context.Background(), spec.Spec.Rules[0].Selector, values)
-	}
-}
-
-func Test_applyPackagePatch_Fuzz(t *testing.T) {
-	// Making sure the applyPatchPackage never panics
-	for i := 0; i < 500; i++ {
-		f := fuzz.New()
-
-		// Prepare arguments
-		values := map[string]interface{}{}
-		spec := &bundlev1.Patch{
-			ApiVersion: "harp.zntr.io/v2",
-			Kind:       "BundlePatch",
-			Meta: &bundlev1.PatchMeta{
-				Name: "test-patch",
-			},
-			Spec: &bundlev1.PatchSpec{
-				Rules: []*bundlev1.PatchRule{
-					{
-						Package:  &bundlev1.PatchPackage{},
-						Selector: &bundlev1.PatchSelector{},
-					},
-				},
-			},
-		}
-		p := bundlev1.Package{
-			Name: "foo",
-			Secrets: &bundlev1.SecretChain{
-				Data: []*bundlev1.KV{
-					{
-						Key:   "k1",
-						Value: []byte("v1"),
-					},
-				},
-			},
-		}
-
-		f.Fuzz(&spec.Spec.Rules[0].Package)
-
-		// Execute
-		applyPackagePatch(&p, spec.Spec.Rules[0].Package, values)
-	}
-}
-
-func Test_applySecretPatch_Fuzz(t *testing.T) {
-	// Making sure the applyPatchPackage never panics
-	for i := 0; i < 500; i++ {
-		f := fuzz.New()
-
-		// Prepare arguments
-		values := map[string]interface{}{
-			"foo": "test",
-		}
-		spec := &bundlev1.Patch{
-			ApiVersion: "harp.zntr.io/v2",
-			Kind:       "BundlePatch",
-			Meta: &bundlev1.PatchMeta{
-				Name: "test-patch",
-			},
-			Spec: &bundlev1.PatchSpec{
-				Rules: []*bundlev1.PatchRule{
-					{
-						Package: &bundlev1.PatchPackage{},
-						Selector: &bundlev1.PatchSelector{
-							MatchPath: &bundlev1.PatchSelectorMatchPath{
-								Strict: "foo",
-							},
-						},
-					},
-				},
-			},
-		}
-		file := bundlev1.Bundle{
-			Packages: []*bundlev1.Package{
+func Fuzz_executeRule(f *testing.F) {
+	// Making sure executeRule never panics
+	values := map[string]any{}
+	p := bundlev1.Package{
+		Name: "foo",
+		Secrets: &bundlev1.SecretChain{
+			Data: []*bundlev1.KV{
 				{
-					Name: "foo",
-					Secrets: &bundlev1.SecretChain{
-						Data: []*bundlev1.KV{
-							{
-								Key:   "k1",
-								Value: []byte("v1"),
-							},
-						},
-					},
+					Key:   "k1",
+					Value: []byte("v1"),
 				},
 			},
-		}
-
-		f.Fuzz(&spec.Spec.Rules[0].Package.Data)
-		f.Fuzz(&file.Packages[0].Secrets)
-
-		// Execute
-		applySecretPatch(file.Packages[0].Secrets, spec.Spec.Rules[0].Package.Data, values)
+		},
 	}
-}
 
-func Test_applySecretKVPatch_Fuzz(t *testing.T) {
-	// Making sure the applySecretKVPatch never panics
-	for i := 0; i < 500; i++ {
-		f := fuzz.New()
+	seed, err := proto.Marshal(&bundlev1.PatchRule{
+		Package:  &bundlev1.PatchPackage{},
+		Selector: &bundlev1.PatchSelector{},
+	})
+	if err != nil {
+		panic(err)
+	}
+
+	f.Add(seed)
+	f.Fuzz(func(t *testing.T, ruleB []byte) {
+		var rule bundlev1.PatchRule
 
 		// Prepare arguments
-		values := map[string]interface{}{}
-		spec := &bundlev1.PatchOperation{
-			Add:    map[string]string{},
-			Remove: []string{},
-			Update: map[string]string{},
+		if err := proto.Unmarshal(ruleB, &rule); err != nil {
+			return
 		}
-		file := bundlev1.Bundle{
-			Packages: []*bundlev1.Package{
-				{
-					Name: "foo",
-					Secrets: &bundlev1.SecretChain{
-						Data: []*bundlev1.KV{
-							{
-								Key:   "k1",
-								Value: []byte("v1"),
-							},
-						},
-					},
-				},
-			},
-		}
-
-		f.Fuzz(&file.Packages[0].Secrets.Data)
-		f.Fuzz(&spec)
 
 		// Execute
-		applySecretKVPatch(file.Packages[0].Secrets.Data, spec, values)
+		executeRule(context.Background(), &rule, &p, values)
+	})
+}
+
+func Fuzz_compileSelector(f *testing.F) {
+	// Making sure compileSelector never panics
+	values := map[string]any{}
+
+	seed, err := proto.Marshal(&bundlev1.PatchSelector{})
+	if err != nil {
+		panic(err)
 	}
+
+	f.Add(seed)
+	f.Fuzz(func(t *testing.T, selB []byte) {
+		var sel bundlev1.PatchSelector
+
+		// Prepare arguments
+		if err := proto.Unmarshal(selB, &sel); err != nil {
+			return
+		}
+
+		// Execute
+		compileSelector(context.Background(), &sel, values)
+	})
+}
+
+func Fuzz_applyPackagePatch(f *testing.F) {
+	// Making sure applyPackagePatch never panics
+	values := map[string]any{}
+	p := bundlev1.Package{
+		Name: "foo",
+		Secrets: &bundlev1.SecretChain{
+			Data: []*bundlev1.KV{
+				{
+					Key:   "k1",
+					Value: []byte("v1"),
+				},
+			},
+		},
+	}
+
+	seed, err := proto.Marshal(&bundlev1.PatchPackage{})
+	if err != nil {
+		panic(err)
+	}
+
+	f.Add(seed)
+	f.Fuzz(func(t *testing.T, pkgB []byte) {
+		var pkgPatch bundlev1.PatchPackage
+
+		// Prepare arguments
+		if err := proto.Unmarshal(pkgB, &pkgPatch); err != nil {
+			return
+		}
+
+		// Execute
+		applyPackagePatch(&p, &pkgPatch, values)
+	})
+}
+
+func Fuzz_applySecretPatch(f *testing.F) {
+	// Making sure applySecretPatch never panics
+	values := map[string]any{
+		"foo": "test",
+	}
+
+	secretsSeed, err := proto.Marshal(&bundlev1.SecretChain{
+		Data: []*bundlev1.KV{
+			{
+				Key:   "k1",
+				Value: []byte("v1"),
+			},
+		},
+	})
+	if err != nil {
+		panic(err)
+	}
+
+	opSeed, err := proto.Marshal(&bundlev1.PatchSecret{})
+	if err != nil {
+		panic(err)
+	}
+
+	f.Add(secretsSeed, opSeed)
+	f.Fuzz(func(t *testing.T, secretsB, opB []byte) {
+		var (
+			secrets bundlev1.SecretChain
+			op      bundlev1.PatchSecret
+		)
+
+		// Prepare arguments
+		if err := proto.Unmarshal(secretsB, &secrets); err != nil {
+			return
+		}
+		if err := proto.Unmarshal(opB, &op); err != nil {
+			return
+		}
+
+		// Execute
+		applySecretPatch(&secrets, &op, values)
+	})
+}
+
+func Fuzz_applySecretKVPatch(f *testing.F) {
+	// Making sure applySecretKVPatch never panics
+	values := map[string]any{}
+	kv := []*bundlev1.KV{
+		{
+			Key:   "k1",
+			Value: []byte("v1"),
+		},
+	}
+
+	seed, err := proto.Marshal(&bundlev1.PatchOperation{
+		Add:    map[string]string{},
+		Remove: []string{},
+		Update: map[string]string{},
+	})
+	if err != nil {
+		panic(err)
+	}
+
+	f.Add(seed)
+	f.Fuzz(func(t *testing.T, opB []byte) {
+		var op bundlev1.PatchOperation
+
+		// Prepare arguments
+		if err := proto.Unmarshal(opB, &op); err != nil {
+			return
+		}
+
+		// Execute
+		applySecretKVPatch(kv, &op, values)
+	})
 }

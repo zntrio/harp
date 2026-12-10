@@ -15,7 +15,7 @@ import (
 )
 
 // KV describes map[string]interface{} alias.
-type KV map[string]interface{}
+type KV map[string]any
 
 // Glob returns package objects that have name matching the given pattern.
 func (kv KV) Glob(pattern string) KV {
@@ -37,7 +37,7 @@ func (kv KV) Glob(pattern string) KV {
 }
 
 // Get returns a KV of the given package.
-func (kv KV) Get(name string) interface{} {
+func (kv KV) Get(name string) any {
 	if v, ok := kv[name]; ok {
 		return v
 	}
@@ -54,9 +54,9 @@ func AsSecretMap(p *bundlev1.Package) (KV, error) {
 	}
 
 	secrets := KV{}
-	for _, s := range p.Secrets.Data {
+	for _, s := range p.GetSecrets().GetData() {
 		// Unpack secret value
-		var data interface{}
+		var data any
 		if err := secret.Unpack(s.Value, &data); err != nil {
 			return nil, fmt.Errorf("unable to unpack %q secret value: %w", p.Name, err)
 		}

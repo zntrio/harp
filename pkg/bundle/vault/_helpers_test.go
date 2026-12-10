@@ -7,47 +7,46 @@ package vault
 
 import (
 	"regexp"
+	"strings"
 	"testing"
-
-	fuzz "github.com/google/gofuzz"
 )
 
-func Test_matchPathRule_Fuzz(t *testing.T) {
+func Fuzz_matchPathRule(f *testing.F) {
 	// Making sure the function never panics
-	for i := 0; i < 50; i++ {
-		f := fuzz.New()
-
+	f.Add("application/test", "application/*")
+	f.Fuzz(func(t *testing.T, input, patterns string) {
 		// Prepare arguments
-		var (
-			value   string
-			regexps []*regexp.Regexp
-		)
-
-		f.Fuzz(&value)
-		f.Fuzz(&regexps)
+		var regexps []*regexp.Regexp
+		for _, pattern := range strings.Split(patterns, "\n") {
+			re, err := regexp.Compile(pattern)
+			if err != nil {
+				return
+			}
+			regexps = append(regexps, re)
+		}
 
 		// Execute
-		matchPathRule(value, regexps)
-	}
+		matchPathRule(input, regexps)
+	})
 }
 
-func Test_collect_Fuzz(t *testing.T) {
+func Fuzz_collect(f *testing.F) {
 	// Making sure the function never panics
-	for i := 0; i < 50; i++ {
-		f := fuzz.New()
-
+	f.Add("foo\nbar", "foo", true)
+	f.Fuzz(func(t *testing.T, values, patterns string, appendIfMatch bool) {
 		// Prepare arguments
-		var (
-			values        []string
-			regexps       []*regexp.Regexp
-			appendIfMatch bool
-		)
+		input := strings.Split(values, "\n")
 
-		f.Fuzz(&values)
-		f.Fuzz(&regexps)
-		f.Fuzz(&appendIfMatch)
+		var regexps []*regexp.Regexp
+		for _, pattern := range strings.Split(patterns, "\n") {
+			re, err := regexp.Compile(pattern)
+			if err != nil {
+				return
+			}
+			regexps = append(regexps, re)
+		}
 
 		// Execute
-		collect(values, regexps, appendIfMatch)
-	}
+		collect(input, regexps, appendIfMatch)
+	})
 }

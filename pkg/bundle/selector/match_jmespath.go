@@ -25,7 +25,7 @@ type jmesPathMatcher struct {
 }
 
 // IsSatisfiedBy returns specification satisfaction status.
-func (s *jmesPathMatcher) IsSatisfiedBy(object interface{}) bool {
+func (s *jmesPathMatcher) IsSatisfiedBy(object any) bool {
 	// If object is a package
 	if p, ok := object.(*bundlev1.Package); ok {
 		// Eliminate all package in case of nil query.
@@ -39,7 +39,7 @@ func (s *jmesPathMatcher) IsSatisfiedBy(object interface{}) bool {
 			return false
 		}
 
-		var object map[string]interface{}
+		var object map[string]any
 		if errJSON := json.Unmarshal(jsonRaw, &object); errJSON != nil {
 			return false
 		}

@@ -4,7 +4,6 @@
 // SPDX-License-Identifier: Apache-2.0 AND MIT
 
 //go:build go1.16
-// +build go1.16
 
 package fs
 
@@ -45,6 +44,6 @@ func (fi *fileInfo) IsDir() bool {
 	return fi.mode&fs.ModeDir > 0
 }
 
-func (fi *fileInfo) Sys() interface{} {
+func (fi *fileInfo) Sys() any {
 	return nil
 }

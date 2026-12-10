@@ -8,7 +8,6 @@ package selector
 import (
 	"testing"
 
-	fuzz "github.com/google/gofuzz"
 	"github.com/jmespath/go-jmespath"
 
 	bundlev1 "zntr.io/harp/v2/api/gen/go/harp/bundle/v1"
@@ -19,7 +18,7 @@ func Test_matchJMESPath_IsSatisfiedBy(t *testing.T) {
 		exp *jmespath.JMESPath
 	}
 	type args struct {
-		object interface{}
+		object any
 	}
 	tests := []struct {
 		name   string
@@ -157,24 +156,23 @@ func Test_matchJMESPath_IsSatisfiedBy(t *testing.T) {
 	}
 }
 
-func Test_matchJMESPath_IsSatisfiedBy_Fuzz(t *testing.T) {
+func Fuzz_matchJMESPath_IsSatisfiedBy(f *testing.F) {
 	// Making sure the function never panics
-	for i := 0; i < 50; i++ {
-		f := fuzz.New()
+	f.Add("name=='foo'")
+	f.Fuzz(func(t *testing.T, exprStr string) {
+		expr, err := jmespath.Compile(exprStr)
+		if err != nil {
+			return
+		}
 
 		// Prepare arguments
-		var (
-			expr *jmespath.JMESPath
-		)
-
-		f.Fuzz(&expr)
-
-		// Execute
 		s := &jmesPathMatcher{
 			exp: expr,
 		}
+
+		// Execute
 		s.IsSatisfiedBy(&bundlev1.Package{
 			Name: "foo",
 		})
-	}
+	})
 }

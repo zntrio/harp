@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -70,7 +71,7 @@ func Checksum(spec *bundlev1.Patch) (string, error) {
 // Apply given patch to the given bundle.
 //
 //nolint:interfacer,gocyclo,funlen // Explicit type restriction
-func Apply(ctx context.Context, spec *bundlev1.Patch, b *bundlev1.Bundle, values map[string]interface{}, o ...OptionFunc) (*bundlev1.Bundle, error) {
+func Apply(ctx context.Context, spec *bundlev1.Patch, b *bundlev1.Bundle, values map[string]any, o ...OptionFunc) (*bundlev1.Bundle, error) {
 	// Validate spec
 	if err := Validate(spec); err != nil {
 		return nil, fmt.Errorf("unable to validate spec: %w", err)
@@ -199,10 +200,8 @@ func shouldStopAtThisRule(idx int, id string, opts *options) bool {
 func shouldIgnoreThisRule(idx int, id string, opts *options) bool {
 	// Ignore using index
 	if len(opts.ignoreRuleIndexes) > 0 {
-		for _, v := range opts.ignoreRuleIndexes {
-			if v == idx {
-				return true
-			}
+		if slices.Contains(opts.ignoreRuleIndexes, idx) {
+			return true
 		}
 	}
 

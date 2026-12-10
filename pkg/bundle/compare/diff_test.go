@@ -9,13 +9,13 @@ import (
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
-	fuzz "github.com/google/gofuzz"
+	"google.golang.org/protobuf/proto"
 
 	bundlev1 "zntr.io/harp/v2/api/gen/go/harp/bundle/v1"
 	"zntr.io/harp/v2/pkg/bundle/secret"
 )
 
-func MustPack(value interface{}) []byte {
+func MustPack(value any) []byte {
 	out, err := secret.Pack(value)
 	if err != nil {
 		panic(err)
@@ -291,21 +291,35 @@ func TestDiff(t *testing.T) {
 	}
 }
 
-func TestDiff_Fuzz(t *testing.T) {
-	// Making sure the descrption never panics
-	for i := 0; i < 50; i++ {
-		f := fuzz.New()
+func FuzzDiff(f *testing.F) {
+	// Making sure Diff never panics
+	seed, err := proto.Marshal(&bundlev1.Bundle{
+		Packages: []*bundlev1.Package{
+			{
+				Name: "application/test",
+			},
+		},
+	})
+	if err != nil {
+		panic(err)
+	}
 
+	f.Add(seed, seed)
+	f.Fuzz(func(t *testing.T, srcB, dstB []byte) {
 		var (
 			src bundlev1.Bundle
 			dst bundlev1.Bundle
 		)
 
 		// Prepare arguments
-		f.Fuzz(&src)
-		f.Fuzz(&dst)
+		if err := proto.Unmarshal(srcB, &src); err != nil {
+			return
+		}
+		if err := proto.Unmarshal(dstB, &dst); err != nil {
+			return
+		}
 
 		// Execute
 		Diff(&src, &dst)
-	}
+	})
 }

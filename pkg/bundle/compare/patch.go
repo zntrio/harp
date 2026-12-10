@@ -50,7 +50,7 @@ func ToPatch(oplog []DiffItem) (*bundlev1.Patch, error) {
 			}
 			continue
 		}
-		if op.Type == "secret" {
+		if op.Type == secretType {
 			pathParts := strings.SplitN(op.Path, "#", 2)
 			pkgRule, ok := secretMap[pathParts[0]]
 			if !ok {

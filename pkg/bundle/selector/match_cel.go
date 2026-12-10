@@ -9,8 +9,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/google/cel-go/cel"
-	celext "github.com/google/cel-go/ext"
+	"cel.dev/cel-go/cel"
+	celext "cel.dev/cel-go/ext"
 	"go.uber.org/zap"
 	bundlev1 "zntr.io/harp/v2/api/gen/go/harp/bundle/v1"
 	"zntr.io/harp/v2/pkg/bundle/ruleset/engine/cel/ext"
@@ -79,7 +79,7 @@ type celMatcher struct {
 }
 
 // IsSatisfiedBy returns specification satisfaction status.
-func (s *celMatcher) IsSatisfiedBy(object interface{}) bool {
+func (s *celMatcher) IsSatisfiedBy(object any) bool {
 	// If object is a package
 	if p, ok := object.(*bundlev1.Package); ok {
 		// Evaluate filter compliance
@@ -106,7 +106,7 @@ func (s *celMatcher) celEvaluate(input *bundlev1.Package) (bool, error) {
 	// Apply evaluation (implicit AND between rules)
 	for _, exp := range s.ruleset {
 		// Evaluate using the bundle context
-		out, _, err := exp.Eval(map[string]interface{}{
+		out, _, err := exp.Eval(map[string]any{
 			"p": input,
 		})
 		if err != nil {
